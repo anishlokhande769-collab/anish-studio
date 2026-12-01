@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0e12" />
+  <meta name="description" content="Zero-dependency 48 kHz PCM Digital Audio Workstation for Bansuri, Vocals, Tanpura Drone, Acoustic Tabla Taals, Convolution Reverb, Karaoke Overdubbing, and Lossless WAV Export." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Studio — 48 kHz Hardware Audio Workstation" />
+  <meta property="og:description" content="Record 48 kHz PCM Bansuri &amp; Vocals with 4-band EQ, Studio Compressor, Stereo Delay, 5 Convolver Reverbs, 12-scale Tanpura Drone, 25-Taal Acoustic Tabla, and 24-bit WAV Export." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Studio — 48 kHz Hardware Audio Workstation" />
+  <meta name="twitter:description" content="48 kHz PCM Bansuri &amp; Vocal Studio with Tanpura Drone, 25-Taal Acoustic Tabla, Convolution Reverb, and Lossless WAV Export." />
+  <title>Studio — 48 kHz Hardware Audio Workstation</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- Top Hardware Transport & Master Bar -->
+    <header class="transport-bar">
+      <div class="brand-cluster">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="led-dot"></span>
+        </div>
+        <div>
+          <h1 class="brand-title">STUDIO <span class="brand-sub">DAW // 48kHz PCM</span></h1>
+          <div class="meta-pills">
+            <span id="env-badge" class="pill pill-amber">OFFLINE</span>
+            <span id="sr-badge" class="pill">48.0 kHz</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="transport-controls">
+        <button id="btn-rec" type="button" class="t-btn t-rec" title="Record 48 kHz Uncompressed PCM (Overdubs from playhead if Track 1 loaded)">REC</button>
+        <button id="btn-play" type="button" class="t-btn t-play" title="Play / Pause (Space)">PLAY</button>
+        <button id="btn-stop" type="button" class="t-btn" title="Stop">STOP</button>
+        <button id="btn-loop" type="button" class="t-btn t-toggle" title="Loop Playback / Selection">LOOP</button>
+        <button id="btn-monitor" type="button" class="t-btn t-toggle" title="Direct Vocal Monitor: Hear Yourself + Reverb Live (Use Headphones)">MON</button>
+        <div class="countin-cluster" title="Metronome + 4-Beat Count-In (Continuous during recording)">
+          <button id="btn-count-in" type="button" class="t-btn t-toggle" title="Toggle Continuous Metronome &amp; 4-Beat Count-In">METRO</button>
+          <input id="count-in-bpm" type="number" class="hw-input tiny-num" min="40" max="240" step="1" value="120" title="Metronome BPM" />
+        </div>
+      </div>
+
+      <div class="oled-cluster">
+        <div class="oled-screen">
+          <span class="oled-label">POSITION</span>
+          <span id="timecode-display" class="oled-digits">00:00.000</span>
+        </div>
+        <div class="oled-screen oled-small">
+          <span class="oled-label">DURATION</span>
+          <span id="duration-display" class="oled-digits">00:00.000</span>
+        </div>
+      </div>
+
+      <div class="utility-cluster">
+        <label class="inline-field" title="Channel Strip Preset">
+          <span class="field-lbl">PRESET</span>
+          <select id="strip-preset-select" class="hw-select">
+            <option value="bansuri-warm">Bansuri Warm Air</option>
+            <option value="vocal-presence">Lead Vocal Presence</option>
+            <option value="intimate-acoustic">Intimate Acoustic</option>
+            <option value="init">Flat / Init</option>
+          </select>
+        </label>
+        <button id="btn-ab-fx" type="button" class="hw-btn t-toggle" title="A/B Dry vs Processed Vocal FX">A/B: FX ON</button>
+        <button id="btn-undo" type="button" class="hw-btn" title="Undo (Ctrl+Z)">UNDO</button>
+        <button id="btn-redo" type="button" class="hw-btn" title="Redo (Ctrl+Y)">REDO</button>
+        <button id="btn-clear" type="button" class="hw-btn hw-btn-danger" title="Clear Track 2 Take (Keeps Track 1 Karaoke)">CLEAR T2</button>
+      </div>
+    </header>
+
+    <div id="status-msg" class="status-ribbon" data-tone="info">
+      Ready. Raw 48 kHz PCM capture armed with EC/NS/AGC disabled.
+    </div>
+
+    <!-- 3 Spacious Workspace Tabs (+ Show All on >= 1280px desktops) -->
+    <nav class="workspace-tabs" aria-label="Studio Workspaces">
+      <button type="button" class="ws-tab active" data-tab="studio">01 // STUDIO &amp; KARAOKE</button>
+      <button type="button" class="ws-tab" data-tab="accomp">02 // TANPURA &amp; TABLA</button>
+      <button type="button" class="ws-tab" data-tab="fx">03 // FX &amp; EXPORT</button>
+      <button type="button" class="ws-tab ws-tab-all" data-tab="all">SHOW ALL</button>
+    </nav>
+
+    <!-- Main Rack Grid -->
+    <main class="rack-grid">
+      <!-- Module 1: Studio Recorder & Backing Deck -->
+      <section class="rack-module mod-recorder" data-workspace="studio">
+        <div class="module-head">
+          <span class="module-title">01 // STUDIO RECORDER &amp; BACKING DECK</span>
+          <div id="mic-constraint-badges" class="badge-row">
+            <span class="badge badge-bleed" title="Always use wired headphones during karaoke overdubbing to prevent speaker bleed">🎧 USE WIRED HEADPHONES FOR ZERO BLEED</span>
+            <span class="badge">EC: OFF</span>
+            <span class="badge">NS: OFF</span>
+            <span class="badge">AGC: OFF</span>
+            <span class="badge badge-accent">48.0kHz PCM</span>
+          </div>
+        </div>
+
+        <div class="recorder-body">
+          <div class="rec-col rec-input-col">
+            <div class="row-gap">
+              <label class="field-stack grow">
+                <span class="field-lbl">MICROPHONE INPUT</span>
+                <select id="mic-select" class="hw-select"></select>
+              </label>
+              <button id="btn-refresh-mics" type="button" class="hw-btn icon-btn" title="Refresh Audio Devices">↻</button>
+              <label class="field-stack">
+                <span class="field-lbl">CAPTURE</span>
+                <select id="input-mode-select" class="hw-select">
+                  <option value="dual-mono">Dual Mono</option>
+                  <option value="stereo">True Stereo</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="meter-row">
+              <div class="knob-ctrl compact">
+                <div class="knob" id="knob-input-gain" tabindex="0" role="slider" aria-label="Input Gain"></div>
+                <span class="knob-label">IN GAIN</span>
+                <span class="knob-val">+0.0 dB</span>
+              </div>
+
+              <div class="meter-panel">
+                <div class="meter-top">
+                  <span class="field-lbl">LIVE dBFS PEAK METER (L/R)</span>
+                  <div class="meter-readouts">
+                    <span id="peak-db-readout" class="mono-val">-∞ dBFS</span>
+                    <button id="clip-indicator" type="button" class="clip-led" title="Click to clear clip latch">CLIP</button>
+                  </div>
+                </div>
+                <canvas id="peak-meter-canvas" class="peak-canvas"></canvas>
+                <div class="meter-scale">
+                  <span>-60</span><span>-40</span><span>-20</span><span>-12</span><span>-6</span><span>0 dB</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="direct-mon-bar">
+              <button id="btn-direct-monitor" type="button" class="hw-btn t-toggle" title="Hear yourself + Studio Reverb live (Off by default to prevent speaker feedback)">DIRECT VOCAL MONITOR: OFF</button>
+              <label class="slider-inline grow">
+                <span class="field-lbl">MON LVL</span>
+                <input id="monitor-level-slider" type="range" class="hw-slider" min="0" max="100" step="1" value="75" />
+                <span id="monitor-level-val" class="mono-val">75%</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="backing-dropzone" class="rec-col rec-backing-col">
+            <div class="row-gap">
+              <input id="backing-file-input" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a" hidden />
+              <button id="btn-import-backing" type="button" class="hw-btn hw-btn-accent">LOAD TRACK 1 (MP3/WAV/OGG/M4A)</button>
+              <button id="btn-backing-mute" type="button" class="hw-btn t-toggle">MUTE</button>
+              <button id="btn-clear-backing" type="button" class="hw-btn" title="Unload Track 1 Karaoke">UNLOAD</button>
+              <span id="backing-name" class="backing-file-lbl">No karaoke track loaded (Drop audio here)</span>
+            </div>
+
+            <!-- YouTube Karaoke Link Loader -->
+            <div class="yt-loader-box">
+              <div class="row-gap">
+                <input id="yt-url-input" type="url" class="hw-input grow" placeholder="Paste YouTube Karaoke URL (https://youtube.com/watch?v=...)" />
+                <button id="btn-load-youtube" type="button" class="hw-btn hw-btn-accent">LOAD KARAOKE</button>
+                <button id="btn-yt-embed-toggle" type="button" class="hw-btn" title="Toggle Embedded YouTube Player Sync fallback">EMBED</button>
+              </div>
+              <div class="row-gap yt-backend-row">
+                <button id="btn-toggle-local-backend" type="button" class="hw-btn tiny-btn hidden">LOCAL COMPANION BACKEND</button>
+                <div id="yt-backend-wrap" class="row-gap grow">
+                  <label class="inline-field grow">
+                    <span class="field-lbl">EXTRACTOR BACKEND</span>
+                    <input id="yt-backend-url" type="url" class="hw-input grow" value="http://127.0.0.1:8765" placeholder="http://127.0.0.1:8765" />
+                  </label>
+                  <span id="yt-status" class="micro-hint">Run <code>python studio_server.py</code> for local YT audio extraction.</span>
+                </div>
+              </div>
+              <div id="yt-embed-wrap" class="yt-embed-wrap hidden">
+                <div class="yt-embed-head">
+                  <span id="yt-embed-badge" class="badge badge-accent">Live YouTube Karaoke Sync Active (Upload MP3/WAV for offline Master Mix WAV merge)</span>
+                  <button id="btn-yt-embed-close" type="button" class="hw-btn tiny-btn">CLOSE</button>
+                </div>
+                <div class="yt-stage-16x9">
+                  <video id="karaoke-video" class="yt-embed-frame hidden" muted playsinline preload="auto"></video>
+                  <div id="yt-embed-player" class="yt-embed-frame hidden"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="backing-controls-row">
+              <div class="knob-ctrl compact">
+                <div class="knob" id="knob-backing-gain" tabindex="0" role="slider" aria-label="Backing Volume"></div>
+                <span class="knob-label">T1 VOL</span>
+                <span class="knob-val">75%</span>
+              </div>
+
+              <div class="latency-box">
+                <span class="field-lbl">HARDWARE LATENCY COMP (MS)</span>
+                <div class="row-gap">
+                  <input id="backing-latency-input" type="number" class="hw-input" min="-250" max="250" step="1" value="0" />
+                  <button id="btn-auto-latency" type="button" class="hw-btn" title="Measure AudioContext outputLatency + baseLatency">AUTO CAL</button>
+                </div>
+                <span class="micro-hint">Auto-compensates round-trip delay using <code>outputLatency + baseLatency</code>.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Module 1B: Track 3 Tanpura Drone & Track 4 Real Acoustic Tabla Engine -->
+      <section class="rack-module mod-accompaniment workspace-hidden" data-workspace="accomp">
+        <div class="module-head">
+          <span class="module-title">01B // INDIAN CLASSICAL ACCOMPANIMENT (TRACK 3 TANPURA &amp; TRACK 4 TABLA)</span>
+          <span class="badge badge-bleed">ROUTED TO HEADPHONES ONLY · ZERO MIC BLEED</span>
+        </div>
+
+        <div class="accomp-grid">
+          <!-- Track 3: Tanpura Drone -->
+          <div class="strip-block tanpura-block">
+            <div class="block-head">
+              <span class="block-title">TRACK 3 // REAL TANPURA DRONE</span>
+              <button id="btn-tanpura-toggle" type="button" class="hw-btn t-toggle">TANPURA: OFF</button>
+            </div>
+            <div class="accomp-controls">
+              <label class="field-stack">
+                <span class="field-lbl">SCALE (SA)</span>
+                <select id="tanpura-scale-select" class="hw-select">
+                  <option value="A">A</option>
+                  <option value="A#">A# / Bb</option>
+                  <option value="B">B</option>
+                  <option value="C" selected>C</option>
+                  <option value="C#">C# / Db</option>
+                  <option value="D">D</option>
+                  <option value="D#">D# / Eb</option>
+                  <option value="E">E</option>
+                  <option value="F">F</option>
+                  <option value="F#">F# / Gb</option>
+                  <option value="G">G</option>
+                  <option value="G#">G# / Ab</option>
+                </select>
+              </label>
+              <div class="field-stack">
+                <span class="field-lbl">CONCERT PITCH</span>
+                <button id="btn-tuning-432" type="button" class="hw-btn t-toggle" title="Toggle 440 Hz Standard vs 432 Hz Tuning">440 Hz (STANDARD)</button>
+              </div>
+            </div>
+            <span class="micro-hint">Gapless 12-scale stereo Tanpura drone · Auto-tunes Tabla Dayan to selected Sa.</span>
+          </div>
+
+          <!-- Track 4: Real Acoustic Tabla -->
+          <div class="strip-block tabla-block">
+            <div class="block-head">
+              <span class="block-title">TRACK 4 // REAL ACOUSTIC TABLA TAAL ENGINE</span>
+              <div class="row-gap">
+                <span id="tabla-matra-display" class="oled-pill">MATRA: --/--</span>
+                <span id="tabla-bol-display" class="oled-pill bol-pill">--</span>
+                <button id="btn-tabla-toggle" type="button" class="hw-btn t-toggle">TABLA: OFF</button>
+              </div>
+            </div>
+            <div class="accomp-controls">
+              <label class="field-stack grow">
+                <span class="field-lbl">TAAL PATTERN (25 TAALS)</span>
+                <select id="tabla-taal-select" class="hw-select"></select>
+              </label>
+              <label class="field-stack">
+                <span class="field-lbl">VARIATION / FILL</span>
+                <select id="tabla-fill-select" class="hw-select">
+                  <option value="subtle" selected>Subtle (8-Cycle)</option>
+                  <option value="live">Live (4-Cycle)</option>
+                  <option value="steady">Steady (Loop)</option>
+                </select>
+              </label>
+              <div class="field-stack">
+                <span class="field-lbl">LAYA PRESETS</span>
+                <div class="row-gap">
+                  <button type="button" class="hw-btn tiny-btn laya-preset-btn" data-bpm="60">VILAMBIT 60</button>
+                  <button type="button" class="hw-btn tiny-btn laya-preset-btn" data-bpm="120">MADHYA 120</button>
+                  <button type="button" class="hw-btn tiny-btn laya-preset-btn" data-bpm="200">DRUT 200</button>
+                </div>
+              </div>
+            </div>
+            <div class="row-gap tabla-bpm-row">
+              <label class="slider-inline grow">
+                <span class="field-lbl">TABLA BPM</span>
+                <input id="tabla-bpm-slider" type="range" class="hw-slider" min="30" max="300" step="1" value="120" />
+              </label>
+              <input id="tabla-bpm-input" type="number" class="hw-input tiny-num" min="30" max="300" step="1" value="120" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Module 2: Bansuri & Vocal Channel Strip -->
+      <section class="rack-module mod-strip workspace-hidden" data-workspace="fx">
+        <div class="module-head">
+          <span class="module-title">02 // BANSURI &amp; VOCAL CHANNEL STRIP</span>
+          <span class="module-sub">EQ → COMPRESSOR → STEREO ANALOG DELAY</span>
+        </div>
+
+        <div class="strip-grid">
+          <!-- 4-Band Parametric EQ -->
+          <div class="strip-block eq-block">
+            <div class="block-head">
+              <span class="block-title">4-BAND PARAMETRIC EQ</span>
+              <button id="btn-eq-bypass" type="button" class="bypass-btn active">ACTIVE</button>
+            </div>
+            <canvas id="eq-curve-canvas" class="eq-canvas" title="Drag nodes to adjust frequency and gain"></canvas>
+            <div class="eq-bands-grid">
+              <div class="eq-band-col">
+                <span class="band-tag tag-b1">LOW SHELF</span>
+                <div class="knob-row">
+                  <div class="knob-ctrl mini"><div class="knob" id="knob-eq-0-freq" tabindex="0" role="slider" aria-label="Low Freq"></div><span class="knob-label">FREQ</span><span class="knob-val">110 Hz</span></div>
+                  <div class="knob-ctrl mini"><div class="knob" id="knob-eq-0-gain" tabindex="0" role="slider" aria-label="Low Gain"></div><span class="knob-label">GAIN</span><span class="knob-val">-4.5 dB</span></div>
+                  <div class="knob-ctrl mini"><div class="knob" id="knob-eq-0-q" tabindex="0" role="slider" aria-label="Low Q"></div><span class="knob-label">Q</span><span class="knob-val">0.70</span></div>
+                </div>
+              </div>
+              <div class="eq-band-col">
+                <span class="band-tag tag-b2">LO-MID</span>
+                <div class="knob-row">
+                  <div class="knob-ctrl mini"><div class="knob" id="knob-eq-1-freq" tabindex="0" role="slider" aria-label="Lo-Mid Freq"></div><span class="knob-label">FREQ</span><span class="knob-val">420 Hz</span></div>
+                  <div class="knob-ctrl mini"><div class="knob" id="knob-eq-1-gain" tabindex="0" role="slider" aria-label="Lo-Mid Gain"></div><span class="knob-label">GAIN</span><span class="knob-val">-1.8 dB</span></div>
+                  <div class="knob-ctrl mini"><div class="knob" id="knob-eq-1-q" tabindex="0" role="slider" aria-label="Lo-Mid Q"></div><span class="knob-label">Q</span><span class="knob-val">1.40</span></div>
+                </div>
+              </div>
+              <div class="eq-band-col">
+                <span class="band-tag tag-b3">HI-MID</span>
+                <div class="knob-row">
+                  <div class="knob-ctrl mini"><div class="knob" id="knob-eq-2-freq" tabindex="0" role="slider" aria-label="Hi-Mid Freq"></div><span class="knob-label">FREQ</span><span class="knob-val">2.60k</span></div>
+                  <div class="knob-ctrl mini"><div class="knob" id="knob-eq-2-gain" tabindex="0" role="slider" aria-label="Hi-Mid Gain"></div><span class="knob-label">GAIN</span><span class="knob-val">+3.2 dB</span></div>
+                  <div class="knob-ctrl mini"><div class="knob" id="knob-eq-2-q" tabindex="0" role="slider" aria-label="Hi-Mid Q"></div><span class="knob-label">Q</span><span class="knob-val">1.10</span></div>
+                </div>
+              </div>
+              <div class="eq-band-col">
+                <span class="band-tag tag-b4">AIR SHELF</span>
+                <div class="knob-row">
+                  <div class="knob-ctrl mini"><div class="knob" id="knob-eq-3-freq" tabindex="0" role="slider" aria-label="Air Freq"></div><span class="knob-label">FREQ</span><span class="knob-val">8.80k</span></div>
+                  <div class="knob-ctrl mini"><div class="knob" id="knob-eq-3-gain" tabindex="0" role="slider" aria-label="Air Gain"></div><span class="knob-label">GAIN</span><span class="knob-val">+2.8 dB</span></div>
+                  <div class="knob-ctrl mini"><div class="knob" id="knob-eq-3-q" tabindex="0" role="slider" aria-label="Air Q"></div><span class="knob-label">Q</span><span class="knob-val">0.70</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Studio Compressor -->
+          <div class="strip-block comp-block">
+            <div class="block-head">
+              <span class="block-title">STUDIO COMPRESSOR</span>
+              <button id="btn-comp-bypass" type="button" class="bypass-btn active">ACTIVE</button>
+            </div>
+            <div class="gr-meter-wrap">
+              <div class="gr-track"><div id="comp-gr-bar" class="gr-fill"></div></div>
+              <span id="comp-gr-readout" class="mono-val">GR: -0.0 dB</span>
+            </div>
+            <div class="knob-grid-3x2">
+              <div class="knob-ctrl"><div class="knob" id="knob-comp-thresh" tabindex="0" role="slider" aria-label="Threshold"></div><span class="knob-label">THRESH</span><span class="knob-val">-22.0 dB</span></div>
+              <div class="knob-ctrl"><div class="knob" id="knob-comp-ratio" tabindex="0" role="slider" aria-label="Ratio"></div><span class="knob-label">RATIO</span><span class="knob-val">2.6:1</span></div>
+              <div class="knob-ctrl"><div class="knob" id="knob-comp-attack" tabindex="0" role="slider" aria-label="Attack"></div><span class="knob-label">ATTACK</span><span class="knob-val">18.0 ms</span></div>
+              <div class="knob-ctrl"><div class="knob" id="knob-comp-release" tabindex="0" role="slider" aria-label="Release"></div><span class="knob-label">RELEASE</span><span class="knob-val">220 ms</span></div>
+              <div class="knob-ctrl"><div class="knob" id="knob-comp-knee" tabindex="0" role="slider" aria-label="Knee"></div><span class="knob-label">KNEE</span><span class="knob-val">14 dB</span></div>
+              <div class="knob-ctrl"><div class="knob" id="knob-comp-makeup" tabindex="0" role="slider" aria-label="Makeup Gain"></div><span class="knob-label">MAKEUP</span><span class="knob-val">+3.0 dB</span></div>
+            </div>
+          </div>
+
+          <!-- Stereo Analog Delay -->
+          <div class="strip-block delay-block">
+            <div class="block-head">
+              <span class="block-title">STEREO ANALOG DELAY</span>
+              <div class="row-gap">
+                <button id="btn-delay-pingpong" type="button" class="hw-btn tiny-btn active">PING-PONG</button>
+                <button id="btn-delay-bypass" type="button" class="bypass-btn active">ACTIVE</button>
+              </div>
+            </div>
+            <div class="knob-grid-delay">
+              <div class="knob-ctrl"><div class="knob" id="knob-delay-time" tabindex="0" role="slider" aria-label="Delay Time"></div><span class="knob-label">TIME</span><span class="knob-val">360 ms</span></div>
+              <div class="knob-ctrl"><div class="knob" id="knob-delay-fb" tabindex="0" role="slider" aria-label="Feedback"></div><span class="knob-label">FEEDBACK</span><span class="knob-val">26%</span></div>
+              <div class="knob-ctrl"><div class="knob" id="knob-delay-tone" tabindex="0" role="slider" aria-label="Analog Tone LPF"></div><span class="knob-label">TONE LPF</span><span class="knob-val">2.6k</span></div>
+              <div class="knob-ctrl"><div class="knob" id="knob-delay-spread" tabindex="0" role="slider" aria-label="Stereo Spread"></div><span class="knob-label">SPREAD</span><span class="knob-val">72%</span></div>
+              <div class="knob-ctrl"><div class="knob" id="knob-delay-mix" tabindex="0" role="slider" aria-label="Delay Mix"></div><span class="knob-label">WET MIX</span><span class="knob-val">16%</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Module 3: Dedicated Studio Reverb Rack -->
+      <section class="rack-module mod-reverb workspace-hidden" data-workspace="fx">
+        <div class="module-head">
+          <span class="module-title">03 // DEDICATED STUDIO REVERB RACK (CONVOLVER)</span>
+          <div class="row-gap">
+            <span id="reverb-rt60-readout" class="mono-val">RT60: 1.35s</span>
+            <button id="btn-reverb-bypass" type="button" class="bypass-btn active">ACTIVE</button>
+          </div>
+        </div>
+
+        <div class="reverb-body">
+          <div id="reverb-models-grid" class="reverb-models-grid"></div>
+          <div class="reverb-ir-box">
+            <canvas id="reverb-ir-canvas" class="reverb-ir-canvas"></canvas>
+            <span class="micro-hint">True stereo synthesized impulse response envelope</span>
+          </div>
+          <div class="reverb-knobs">
+            <div class="knob-ctrl"><div class="knob" id="knob-rev-predelay" tabindex="0" role="slider" aria-label="Pre-Delay"></div><span class="knob-label">PRE-DELAY</span><span class="knob-val">18 ms</span></div>
+            <div class="knob-ctrl"><div class="knob" id="knob-rev-decay" tabindex="0" role="slider" aria-label="Decay Size"></div><span class="knob-label">DECAY</span><span class="knob-val">1.15x</span></div>
+            <div class="knob-ctrl"><div class="knob" id="knob-rev-damp" tabindex="0" role="slider" aria-label="HF Damping"></div><span class="knob-label">DAMPING</span><span class="knob-val">6.2k</span></div>
+            <div class="knob-ctrl"><div class="knob" id="knob-rev-width" tabindex="0" role="slider" aria-label="Stereo Width"></div><span class="knob-label">WIDTH</span><span class="knob-val">90%</span></div>
+            <div class="knob-ctrl"><div class="knob" id="knob-rev-mix" tabindex="0" role="slider" aria-label="Reverb Mix"></div><span class="knob-label">WET MIX</span><span class="knob-val">30%</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Module 4: Waveform Editor & Lossless Export -->
+      <section class="rack-module mod-editor" data-workspace="studio">
+        <div class="module-head">
+          <span class="module-title">04 // WAVEFORM EDITOR &amp; LOSSLESS WAV EXPORT</span>
+          <span id="sel-readout" class="mono-val">SEL: NONE</span>
+        </div>
+
+        <div class="editor-toolbar">
+          <div class="tool-group">
+            <input id="take-file-input" type="file" accept="audio/*" hidden />
+            <button id="btn-import-take" type="button" class="hw-btn">LOAD AUDIO</button>
+            <button id="btn-trim" type="button" class="hw-btn" title="Keep only selected region">TRIM TO SEL</button>
+            <button id="btn-cut" type="button" class="hw-btn" title="Remove selected region with zero-click crossfade">CUT SEL</button>
+            <button id="btn-clear-sel" type="button" class="hw-btn">CLEAR SEL</button>
+            <button id="btn-normalize-take" type="button" class="hw-btn">NORMALIZE -1dB</button>
+          </div>
+
+          <div class="tool-group fade-group">
+            <label class="inline-field">
+              <span class="field-lbl">FADE IN (ms)</span>
+              <input id="fade-in-input" type="number" class="hw-input small" min="0" max="10000" step="5" value="20" />
+            </label>
+            <label class="inline-field">
+              <span class="field-lbl">FADE OUT (ms)</span>
+              <input id="fade-out-input" type="number" class="hw-input small" min="0" max="10000" step="5" value="40" />
+            </label>
+            <button id="btn-fade-curve" type="button" class="hw-btn">CURVE: S-CURVE</button>
+          </div>
+        </div>
+
+        <div class="waveform-wrap">
+          <!-- 2-Track Console Mixer & Sync Strip -->
+          <div class="mixer-strip">
+            <div class="mixer-lane">
+              <div class="mixer-lane-head">
+                <span class="lane-tag lane-t1">TRACK 1 // KARAOKE (DRY / NO VOCAL FX)</span>
+                <div class="lane-ms">
+                  <button id="btn-t1-mute" type="button" class="hw-btn tiny-btn ms-btn" title="Mute Track 1">M</button>
+                  <button id="btn-t1-solo" type="button" class="hw-btn tiny-btn ms-btn solo" title="Solo Track 1">S</button>
+                </div>
+              </div>
+              <div class="mixer-ctrls">
+                <label class="slider-inline">
+                  <span class="field-lbl">VOL</span>
+                  <input id="slider-t1-vol" type="range" class="hw-slider" min="0" max="150" step="1" value="75" />
+                  <span id="val-t1-vol" class="mono-val">75%</span>
+                </label>
+                <label class="slider-inline">
+                  <span class="field-lbl">PAN</span>
+                  <input id="slider-t1-pan" type="range" class="hw-slider pan-slider" min="-100" max="100" step="1" value="0" />
+                  <span id="val-t1-pan" class="mono-val">C</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="mixer-lane">
+              <div class="mixer-lane-head">
+                <span class="lane-tag lane-t2">TRACK 2 // VOCALS &amp; BANSURI (FULL STUDIO FX)</span>
+                <div class="lane-ms">
+                  <button id="btn-t2-mute" type="button" class="hw-btn tiny-btn ms-btn" title="Mute Track 2">M</button>
+                  <button id="btn-t2-solo" type="button" class="hw-btn tiny-btn ms-btn solo" title="Solo Track 2">S</button>
+                </div>
+              </div>
+              <div class="mixer-ctrls">
+                <label class="slider-inline">
+                  <span class="field-lbl">VOL</span>
+                  <input id="slider-t2-vol" type="range" class="hw-slider" min="0" max="150" step="1" value="100" />
+                  <span id="val-t2-vol" class="mono-val">100%</span>
+                </label>
+                <label class="slider-inline">
+                  <span class="field-lbl">PAN</span>
+                  <input id="slider-t2-pan" type="range" class="hw-slider pan-slider" min="-100" max="100" step="1" value="0" />
+                  <span id="val-t2-pan" class="mono-val">C</span>
+                </label>
+                <label class="slider-inline sync-slider-wrap" title="Fine-tune Vocal Sync Offset relative to Track 1 (-250 ms to +250 ms)">
+                  <span class="field-lbl">SYNC</span>
+                  <input id="slider-vocal-sync" type="range" class="hw-slider" min="-250" max="250" step="1" value="0" />
+                  <span id="val-vocal-sync" class="mono-val">0 ms</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="mixer-lane">
+              <div class="mixer-lane-head">
+                <span class="lane-tag lane-t3">TRACK 3 // TANPURA DRONE</span>
+                <div class="lane-ms">
+                  <button id="btn-t3-mute" type="button" class="hw-btn tiny-btn ms-btn" title="Mute Track 3">M</button>
+                  <button id="btn-t3-solo" type="button" class="hw-btn tiny-btn ms-btn solo" title="Solo Track 3">S</button>
+                </div>
+              </div>
+              <div class="mixer-ctrls">
+                <label class="slider-inline grow">
+                  <span class="field-lbl">VOL</span>
+                  <input id="slider-t3-vol" type="range" class="hw-slider" min="0" max="150" step="1" value="55" />
+                  <span id="val-t3-vol" class="mono-val">55%</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="mixer-lane">
+              <div class="mixer-lane-head">
+                <span class="lane-tag lane-t4">TRACK 4 // ACOUSTIC TABLA</span>
+                <div class="lane-ms">
+                  <button id="btn-t4-mute" type="button" class="hw-btn tiny-btn ms-btn" title="Mute Track 4">M</button>
+                  <button id="btn-t4-solo" type="button" class="hw-btn tiny-btn ms-btn solo" title="Solo Track 4">S</button>
+                </div>
+              </div>
+              <div class="mixer-ctrls">
+                <label class="slider-inline grow">
+                  <span class="field-lbl">VOL</span>
+                  <input id="slider-t4-vol" type="range" class="hw-slider" min="0" max="150" step="1" value="70" />
+                  <span id="val-t4-vol" class="mono-val">70%</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <canvas id="waveform-canvas" class="waveform-canvas"></canvas>
+          <div class="waveform-legend">
+            <span>Click ruler to scrub playhead (punch-in point) · Drag Track 2 waveform to select region · Drag amber triangles (▽) for fade-in/out</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Module 4B: 4-Track Lossless WAV Export (Tab 3: FX & Export) -->
+      <section class="rack-module mod-export workspace-hidden" data-workspace="fx">
+        <div class="module-head">
+          <span class="module-title">05 // 4-TRACK LOSSLESS WAV EXPORT</span>
+          <span class="module-sub">48 kHz STEREO OFFLINE RENDERER</span>
+        </div>
+        <div class="export-bar">
+          <div class="export-opts">
+            <label class="chk-label"><input id="chk-export-dsp" type="checkbox" checked /> Render Channel Strip &amp; Reverb (Track 2)</label>
+            <label class="chk-label"><input id="chk-export-backing" type="checkbox" checked disabled /> Include Backing Track</label>
+            <label class="chk-label"><input id="chk-export-norm" type="checkbox" /> Normalize (-0.5 dBFS)</label>
+            <label id="export-depth-wrap" class="inline-field hidden">
+              <span class="field-lbl">DEPTH</span>
+              <select id="export-bit-depth" class="hw-select">
+                <option value="24" selected>24-Bit WAV</option>
+                <option value="16">16-Bit WAV</option>
+              </select>
+            </label>
+          </div>
+          <div id="solo-export-btns" class="export-btns">
+            <button id="btn-export-16" type="button" class="hw-btn hw-btn-export">EXPORT 16-BIT WAV</button>
+            <button id="btn-export-24" type="button" class="hw-btn hw-btn-export primary">EXPORT 24-BIT WAV</button>
+          </div>
+          <div id="dual-export-btns" class="export-btns hidden">
+            <button id="btn-export-stem" type="button" class="hw-btn hw-btn-export">EXPORT VOCALS ONLY STEM</button>
+            <button id="btn-export-master" type="button" class="hw-btn hw-btn-export primary">EXPORT MASTER MIX (KARAOKE + PROCESSED VOCALS)</button>
+          </div>
+        </div>
+        <div id="export-status" class="export-status">OfflineAudioContext 48 kHz stereo lossless renderer ready.</div>
+      </section>
+    </main>
+
+    <!-- Sticky Bottom 4-Channel Mini-Mixer -->
+    <footer class="sticky-mini-mixer" aria-label="4-Channel Mini Mixer">
+      <div class="mini-ch">
+        <span class="mini-lbl lane-t1">T1 KARAOKE</span>
+        <input id="mini-t1-vol" type="range" class="hw-slider mini-slider" min="0" max="150" step="1" value="75" aria-label="Track 1 Volume" />
+        <button id="mini-t1-mute" type="button" class="hw-btn tiny-btn ms-btn">M</button>
+        <button id="mini-t1-solo" type="button" class="hw-btn tiny-btn ms-btn solo">S</button>
+      </div>
+      <div class="mini-ch">
+        <span class="mini-lbl lane-t2">T2 VOCAL</span>
+        <input id="mini-t2-vol" type="range" class="hw-slider mini-slider" min="0" max="150" step="1" value="100" aria-label="Track 2 Volume" />
+        <button id="mini-t2-mute" type="button" class="hw-btn tiny-btn ms-btn">M</button>
+        <button id="mini-t2-solo" type="button" class="hw-btn tiny-btn ms-btn solo">S</button>
+      </div>
+      <div class="mini-ch">
+        <span class="mini-lbl lane-t3">T3 TANPURA</span>
+        <input id="mini-t3-vol" type="range" class="hw-slider mini-slider" min="0" max="150" step="1" value="55" aria-label="Track 3 Volume" />
+        <button id="mini-t3-mute" type="button" class="hw-btn tiny-btn ms-btn">M</button>
+        <button id="mini-t3-solo" type="button" class="hw-btn tiny-btn ms-btn solo">S</button>
+      </div>
+      <div class="mini-ch">
+        <span class="mini-lbl lane-t4">T4 TABLA</span>
+        <input id="mini-t4-vol" type="range" class="hw-slider mini-slider" min="0" max="150" step="1" value="70" aria-label="Track 4 Volume" />
+        <button id="mini-t4-mute" type="button" class="hw-btn tiny-btn ms-btn">M</button>
+        <button id="mini-t4-solo" type="button" class="hw-btn tiny-btn ms-btn solo">S</button>
+      </div>
+      <button id="btn-mini-export" type="button" class="hw-btn hw-btn-export primary mini-export-btn">EXPORT WAV</button>
+    </footer>
+
+    <!-- Creator Attribution Footer -->
+    <div class="creator-footer">
+      <span>Crafted with curiosity by <strong>Anish Lokhande</strong></span>
+      <span class="creator-links">
+        <a href="https://youtube.com/@anishlokhande11" target="_blank" rel="noopener noreferrer">YouTube (@anishlokhande11)</a>
+        <span>·</span>
+        <a href="https://www.instagram.com/anish_flute?lqvp=YWpkNnF4aDRtMzhx" target="_blank" rel="noopener noreferrer">Instagram (@anish_flute)</a>
+      </span>
+    </div>
+  </div>
+
+  <script src="reverb-ir.js"></script>
+  <script src="wav-exporter.js"></script>
+  <script src="tanpura-tabla-engine.js"></script>
+  <script src="audio-engine.js"></script>
+  <script>
+    (function () {
+      if (!('serviceWorker' in navigator)) return;
+      var host = window.location.hostname;
+      var isLocal = host === 'localhost' || host === '127.0.0.1';
+      if (isLocal) {
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          regs.forEach(function (r) { r.unregister(); });
+        }).catch(function () {});
+        if ('caches' in window) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (k) { caches.delete(k); });
+          }).catch(function () {});
+        }
+        return;
+      }
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./sw.js').catch(function () {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

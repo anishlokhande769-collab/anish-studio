@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Anish Studio</string>
+    <string name="title_activity_main">Anish Studio</string>
+    <string name="package_name">com.anish.studio</string>
+    <string name="custom_url_scheme">com.anish.studio</string>
+</resources>

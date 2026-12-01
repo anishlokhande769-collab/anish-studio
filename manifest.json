@@ -1,0 +1,19 @@
+{
+  "name": "Studio — 48 kHz Hardware Audio Workstation",
+  "short_name": "Studio DAW",
+  "description": "Zero-dependency dark-mode Digital Audio Workstation for 48 kHz PCM recording, Bansuri & Vocal channel strip DSP, convolution reverb, and lossless 16/24-bit WAV export.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0d11",
+  "theme_color": "#0c0e12",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
