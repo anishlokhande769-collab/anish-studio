@@ -764,6 +764,9 @@
     }
 
     isLocalHost() {
+      if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) {
+        return false;
+      }
       return ['localhost', '127.0.0.1'].includes(window.location.hostname);
     }
 
@@ -900,6 +903,11 @@
           // Mobile devices (e.g. 44.1 kHz hardware) fall back cleanly to native sample rate
           this.audioCtx = new AudioCtx({ latencyHint: 'interactive' });
         }
+        this.audioCtx.onstatechange = () => {
+          if (this.audioCtx && this.audioCtx.state !== 'running' && (this.isPlaying || this.isRecording || this.tanpuraTabla?.tanpuraActive || this.tanpuraTabla?.tablaActive)) {
+            this.audioCtx.resume().catch(() => {});
+          }
+        };
       }
       if (this.audioCtx.state === 'suspended') {
         await this.audioCtx.resume();
@@ -1102,7 +1110,12 @@
       });
 
       if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
-        navigator.mediaDevices.addEventListener('devicechange', () => this.refreshMicrophones(false));
+        navigator.mediaDevices.addEventListener('devicechange', () => {
+          if (this.audioCtx && this.audioCtx.state !== 'running') {
+            this.audioCtx.resume().catch(() => {});
+          }
+          this.refreshMicrophones(false);
+        });
       }
 
       // Backing track import (file picker + drag-and-drop + YouTube loader)
@@ -3022,6 +3035,9 @@
           this.activeBackingSource = null;
         }
         this.closeMicGraph();
+        if (this.audioCtx) {
+          this.audioCtx.resume().catch(() => {});
+        }
         this.finalizeRecording();
         this.syncYtEmbedTransport('stop', 0);
         if (this.state.monitor) {

@@ -14,3 +14,4 @@ __pycache__/
 studio_yt_*
 .DS_Store
 Thumbs.db
+.wrangler/
