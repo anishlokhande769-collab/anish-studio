@@ -25,7 +25,7 @@
           <span class="led-dot"></span>
         </div>
         <div>
-          <h1 class="brand-title">STUDIO <span class="brand-sub">DAW // 48kHz PCM</span></h1>
+          <h1 class="brand-title">ANISH STUDIO <span class="brand-sub">DAW // 48kHz PCM</span></h1>
           <div class="meta-pills">
             <span id="env-badge" class="pill pill-amber">OFFLINE</span>
             <span id="sr-badge" class="pill">48.0 kHz</span>
@@ -34,13 +34,13 @@
       </div>
 
       <div class="transport-controls">
-        <button id="btn-rec" type="button" class="t-btn t-rec" title="Record 48 kHz Uncompressed PCM (Overdubs from playhead if Track 1 loaded)">REC</button>
-        <button id="btn-play" type="button" class="t-btn t-play" title="Play / Pause (Space)">PLAY</button>
-        <button id="btn-stop" type="button" class="t-btn" title="Stop">STOP</button>
-        <button id="btn-loop" type="button" class="t-btn t-toggle" title="Loop Playback / Selection">LOOP</button>
-        <button id="btn-monitor" type="button" class="t-btn t-toggle" title="Direct Vocal Monitor: Hear Yourself + Reverb Live (Use Headphones)">MON</button>
+        <button id="btn-rec" type="button" class="t-btn t-rec" title="Record 48 kHz Uncompressed PCM (Overdubs from playhead if Track 1 loaded)">● Rec</button>
+        <button id="btn-play" type="button" class="t-btn t-play" title="Play / Pause (Space)">▶ Play</button>
+        <button id="btn-stop" type="button" class="t-btn" title="Stop">■ Stop</button>
+        <button id="btn-loop" type="button" class="t-btn t-toggle" title="Loop Playback / Selection">↻ Loop</button>
+        <button id="btn-monitor" type="button" class="t-btn t-toggle" title="Direct Vocal Monitor: Hear Yourself + Reverb Live (Use Headphones)">🎧 Monitor</button>
         <div class="countin-cluster" title="Metronome + 4-Beat Count-In (Continuous during recording)">
-          <button id="btn-count-in" type="button" class="t-btn t-toggle" title="Toggle Continuous Metronome &amp; 4-Beat Count-In">METRO</button>
+          <button id="btn-count-in" type="button" class="t-btn t-toggle" title="Toggle Continuous Metronome &amp; 4-Beat Count-In">⏱ Metro</button>
           <input id="count-in-bpm" type="number" class="hw-input tiny-num" min="40" max="240" step="1" value="120" title="Metronome BPM" />
         </div>
       </div>
@@ -77,27 +77,21 @@
       Ready. Raw 48 kHz PCM capture armed with EC/NS/AGC disabled.
     </div>
 
-    <!-- 3 Spacious Workspace Tabs (+ Show All on >= 1280px desktops) -->
+    <!-- 3 Spacious Desktop Workspace Tabs (+ Show All on >= 1280px desktops) -->
     <nav class="workspace-tabs" aria-label="Studio Workspaces">
-      <button type="button" class="ws-tab active" data-tab="studio">01 // STUDIO &amp; KARAOKE</button>
-      <button type="button" class="ws-tab" data-tab="accomp">02 // TANPURA &amp; TABLA</button>
-      <button type="button" class="ws-tab" data-tab="fx">03 // FX &amp; EXPORT</button>
-      <button type="button" class="ws-tab ws-tab-all" data-tab="all">SHOW ALL</button>
+      <button type="button" class="ws-tab active" data-tab="studio">01 // Studio &amp; Karaoke</button>
+      <button type="button" class="ws-tab" data-tab="accomp">02 // Tanpura &amp; Tabla</button>
+      <button type="button" class="ws-tab" data-tab="fx">03 // FX &amp; Export</button>
+      <button type="button" class="ws-tab ws-tab-all" data-tab="all">Show All</button>
     </nav>
 
     <!-- Main Rack Grid -->
     <main class="rack-grid">
       <!-- Module 1: Studio Recorder & Backing Deck -->
-      <section class="rack-module mod-recorder" data-workspace="studio">
+      <section class="rack-module mod-recorder" data-workspace="studio" data-mobile-tab="studio-song">
         <div class="module-head">
-          <span class="module-title">01 // STUDIO RECORDER &amp; BACKING DECK</span>
-          <div id="mic-constraint-badges" class="badge-row">
-            <span class="badge badge-bleed" title="Always use wired headphones during karaoke overdubbing to prevent speaker bleed">🎧 USE WIRED HEADPHONES FOR ZERO BLEED</span>
-            <span class="badge">EC: OFF</span>
-            <span class="badge">NS: OFF</span>
-            <span class="badge">AGC: OFF</span>
-            <span class="badge badge-accent">48.0kHz PCM</span>
-          </div>
+          <span class="module-title">01 // Studio Recorder &amp; Song Loader</span>
+          <span class="badge badge-bleed">Use Wired Headphones for Zero Bleed</span>
         </div>
 
         <div class="recorder-body">
@@ -152,10 +146,10 @@
           <div id="backing-dropzone" class="rec-col rec-backing-col">
             <div class="row-gap">
               <input id="backing-file-input" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden />
-              <button id="btn-import-backing" type="button" class="hw-btn hw-btn-accent">LOAD TRACK 1 (MP3/WAV/OGG/M4A)</button>
-              <button id="btn-backing-mute" type="button" class="hw-btn t-toggle">MUTE</button>
-              <button id="btn-clear-backing" type="button" class="hw-btn" title="Unload Track 1 Karaoke">UNLOAD</button>
-              <span id="backing-name" class="backing-file-lbl">No karaoke track loaded (Drop audio here)</span>
+              <button id="btn-import-backing" type="button" class="hw-btn hw-btn-accent btn-song-picker">Load Local Audio (Song)</button>
+              <button id="btn-backing-mute" type="button" class="hw-btn t-toggle">Mute</button>
+              <button id="btn-clear-backing" type="button" class="hw-btn" title="Unload Track 1 Karaoke">Unload</button>
+              <span id="backing-name" class="backing-file-lbl">No song loaded (Tap to choose or drop audio)</span>
             </div>
 
             <!-- YouTube Karaoke Link Loader -->
@@ -190,25 +184,17 @@
             <div class="backing-controls-row">
               <div class="knob-ctrl compact">
                 <div class="knob" id="knob-backing-gain" tabindex="0" role="slider" aria-label="Backing Volume"></div>
-                <span class="knob-label">T1 VOL</span>
+                <span class="knob-label">Song Vol</span>
                 <span class="knob-val">75%</span>
               </div>
-
-              <div class="latency-box">
-                <span class="field-lbl">HARDWARE LATENCY COMP (MS)</span>
-                <div class="row-gap">
-                  <input id="backing-latency-input" type="number" class="hw-input" min="-250" max="250" step="1" value="0" />
-                  <button id="btn-auto-latency" type="button" class="hw-btn" title="Measure AudioContext outputLatency + baseLatency">AUTO CAL</button>
-                </div>
-                <span class="micro-hint">Auto-compensates round-trip delay using <code>outputLatency + baseLatency</code>.</span>
-              </div>
+              <span class="micro-hint">Tip: Open <strong>Advanced Studio Controls</strong> below for hardware latency calibration.</span>
             </div>
           </div>
         </div>
       </section>
 
       <!-- Module 1B: Track 3 Tanpura Drone & Track 4 Real Acoustic Tabla Engine -->
-      <section class="rack-module mod-accompaniment workspace-hidden" data-workspace="accomp">
+      <section class="rack-module mod-accompaniment workspace-hidden" data-workspace="accomp" data-mobile-tab="accomp">
         <div class="module-head">
           <span class="module-title">01B // INDIAN CLASSICAL ACCOMPANIMENT (TRACK 3 TANPURA &amp; TRACK 4 TABLA)</span>
           <span class="badge badge-bleed">ROUTED TO HEADPHONES ONLY · ZERO MIC BLEED</span>
@@ -291,7 +277,7 @@
       </section>
 
       <!-- Module 2: Bansuri & Vocal Channel Strip -->
-      <section class="rack-module mod-strip workspace-hidden" data-workspace="fx">
+      <section class="rack-module mod-strip workspace-hidden" data-workspace="fx" data-mobile-tab="mixer-fx">
         <div class="module-head">
           <span class="module-title">02 // BANSURI &amp; VOCAL CHANNEL STRIP</span>
           <span class="module-sub">EQ → COMPRESSOR → STEREO ANALOG DELAY</span>
@@ -382,7 +368,7 @@
       </section>
 
       <!-- Module 3: Dedicated Studio Reverb Rack -->
-      <section class="rack-module mod-reverb workspace-hidden" data-workspace="fx">
+      <section class="rack-module mod-reverb workspace-hidden" data-workspace="fx" data-mobile-tab="mixer-fx">
         <div class="module-head">
           <span class="module-title">03 // DEDICATED STUDIO REVERB RACK (CONVOLVER)</span>
           <div class="row-gap">
@@ -408,7 +394,7 @@
       </section>
 
       <!-- Module 4: Waveform Editor & Lossless Export -->
-      <section class="rack-module mod-editor" data-workspace="studio">
+      <section class="rack-module mod-editor" data-workspace="studio" data-mobile-tab="studio-song">
         <div class="module-head">
           <span class="module-title">04 // WAVEFORM EDITOR &amp; LOSSLESS WAV EXPORT</span>
           <span id="sel-readout" class="mono-val">SEL: NONE</span>
@@ -532,7 +518,7 @@
       </section>
 
       <!-- Module 4B: 4-Track Lossless WAV Export (Tab 3: FX & Export) -->
-      <section class="rack-module mod-export workspace-hidden" data-workspace="fx">
+      <section class="rack-module mod-export workspace-hidden" data-workspace="fx" data-mobile-tab="export">
         <div class="module-head">
           <span class="module-title">05 // 4-TRACK LOSSLESS WAV EXPORT</span>
           <span class="module-sub">48 kHz STEREO OFFLINE RENDERER</span>
@@ -563,34 +549,83 @@
       </section>
     </main>
 
-    <!-- Sticky Bottom 4-Channel Mini-Mixer -->
-    <footer class="sticky-mini-mixer" aria-label="4-Channel Mini Mixer">
-      <div class="mini-ch">
-        <span class="mini-lbl lane-t1">T1 KARAOKE</span>
-        <input id="mini-t1-vol" type="range" class="hw-slider mini-slider" min="0" max="150" step="1" value="75" aria-label="Track 1 Volume" />
-        <button id="mini-t1-mute" type="button" class="hw-btn tiny-btn ms-btn">M</button>
-        <button id="mini-t1-solo" type="button" class="hw-btn tiny-btn ms-btn solo">S</button>
+    <!-- Progressive Disclosure: Advanced Studio Controls Drawer -->
+    <details id="advanced-controls-drawer" class="advanced-drawer">
+      <summary class="advanced-summary">
+        <span>⚙ Advanced Studio Controls (Latency Calibration, Mic Flags &amp; Quick Mini-Mixer)</span>
+        <span class="advanced-chevron">▾</span>
+      </summary>
+      <div class="advanced-body">
+        <div class="advanced-top-grid">
+          <div class="latency-box">
+            <span class="field-lbl">Hardware Latency Compensation (ms)</span>
+            <div class="row-gap">
+              <input id="backing-latency-input" type="number" class="hw-input" min="-250" max="250" step="1" value="0" />
+              <button id="btn-auto-latency" type="button" class="hw-btn" title="Measure AudioContext outputLatency + baseLatency">Auto Cal</button>
+            </div>
+            <span class="micro-hint">Auto-compensates round-trip delay using <code>outputLatency + baseLatency</code>.</span>
+          </div>
+
+          <div class="mic-flags-box">
+            <span class="field-lbl">Audio Capture Engine Status</span>
+            <div id="mic-constraint-badges" class="badge-row">
+              <span class="badge">EC: OFF</span>
+              <span class="badge">NS: OFF</span>
+              <span class="badge">AGC: OFF</span>
+              <span class="badge badge-accent">48.0kHz PCM</span>
+            </div>
+          </div>
+        </div>
+
+        <footer class="sticky-mini-mixer" aria-label="4-Channel Mini Mixer">
+          <div class="mini-ch">
+            <span class="mini-lbl lane-t1">T1 Song</span>
+            <input id="mini-t1-vol" type="range" class="hw-slider mini-slider" min="0" max="150" step="1" value="75" aria-label="Track 1 Volume" />
+            <button id="mini-t1-mute" type="button" class="hw-btn tiny-btn ms-btn">M</button>
+            <button id="mini-t1-solo" type="button" class="hw-btn tiny-btn ms-btn solo">S</button>
+          </div>
+          <div class="mini-ch">
+            <span class="mini-lbl lane-t2">T2 Vocal</span>
+            <input id="mini-t2-vol" type="range" class="hw-slider mini-slider" min="0" max="150" step="1" value="100" aria-label="Track 2 Volume" />
+            <button id="mini-t2-mute" type="button" class="hw-btn tiny-btn ms-btn">M</button>
+            <button id="mini-t2-solo" type="button" class="hw-btn tiny-btn ms-btn solo">S</button>
+          </div>
+          <div class="mini-ch">
+            <span class="mini-lbl lane-t3">T3 Tanpura</span>
+            <input id="mini-t3-vol" type="range" class="hw-slider mini-slider" min="0" max="150" step="1" value="55" aria-label="Track 3 Volume" />
+            <button id="mini-t3-mute" type="button" class="hw-btn tiny-btn ms-btn">M</button>
+            <button id="mini-t3-solo" type="button" class="hw-btn tiny-btn ms-btn solo">S</button>
+          </div>
+          <div class="mini-ch">
+            <span class="mini-lbl lane-t4">T4 Tabla</span>
+            <input id="mini-t4-vol" type="range" class="hw-slider mini-slider" min="0" max="150" step="1" value="70" aria-label="Track 4 Volume" />
+            <button id="mini-t4-mute" type="button" class="hw-btn tiny-btn ms-btn">M</button>
+            <button id="mini-t4-solo" type="button" class="hw-btn tiny-btn ms-btn solo">S</button>
+          </div>
+          <button id="btn-mini-export" type="button" class="hw-btn hw-btn-export primary mini-export-btn">Export WAV</button>
+        </footer>
       </div>
-      <div class="mini-ch">
-        <span class="mini-lbl lane-t2">T2 VOCAL</span>
-        <input id="mini-t2-vol" type="range" class="hw-slider mini-slider" min="0" max="150" step="1" value="100" aria-label="Track 2 Volume" />
-        <button id="mini-t2-mute" type="button" class="hw-btn tiny-btn ms-btn">M</button>
-        <button id="mini-t2-solo" type="button" class="hw-btn tiny-btn ms-btn solo">S</button>
-      </div>
-      <div class="mini-ch">
-        <span class="mini-lbl lane-t3">T3 TANPURA</span>
-        <input id="mini-t3-vol" type="range" class="hw-slider mini-slider" min="0" max="150" step="1" value="55" aria-label="Track 3 Volume" />
-        <button id="mini-t3-mute" type="button" class="hw-btn tiny-btn ms-btn">M</button>
-        <button id="mini-t3-solo" type="button" class="hw-btn tiny-btn ms-btn solo">S</button>
-      </div>
-      <div class="mini-ch">
-        <span class="mini-lbl lane-t4">T4 TABLA</span>
-        <input id="mini-t4-vol" type="range" class="hw-slider mini-slider" min="0" max="150" step="1" value="70" aria-label="Track 4 Volume" />
-        <button id="mini-t4-mute" type="button" class="hw-btn tiny-btn ms-btn">M</button>
-        <button id="mini-t4-solo" type="button" class="hw-btn tiny-btn ms-btn solo">S</button>
-      </div>
-      <button id="btn-mini-export" type="button" class="hw-btn hw-btn-export primary mini-export-btn">EXPORT WAV</button>
-    </footer>
+    </details>
+
+    <!-- Mobile 4-Tab Bottom Navigation Bar (Android APK & <= 820px) -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile Studio Navigation">
+      <button type="button" class="mob-tab active" data-mobile-tab="studio-song">
+        <span class="mob-tab-icon">🎙️</span>
+        <span class="mob-tab-lbl">1. Studio &amp; Song</span>
+      </button>
+      <button type="button" class="mob-tab" data-mobile-tab="accomp">
+        <span class="mob-tab-icon">🪘</span>
+        <span class="mob-tab-lbl">2. Tanpura &amp; Tabla</span>
+      </button>
+      <button type="button" class="mob-tab" data-mobile-tab="mixer-fx">
+        <span class="mob-tab-icon">🎚️</span>
+        <span class="mob-tab-lbl">3. Mixer &amp; FX</span>
+      </button>
+      <button type="button" class="mob-tab" data-mobile-tab="export">
+        <span class="mob-tab-icon">💾</span>
+        <span class="mob-tab-lbl">4. Export</span>
+      </button>
+    </nav>
 
     <!-- Creator Attribution Footer -->
     <div class="creator-footer">

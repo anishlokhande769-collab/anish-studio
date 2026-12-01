@@ -769,8 +769,34 @@
 
     bindWorkspaceTabs() {
       const tabs = document.querySelectorAll('.ws-tab');
+      const mobTabs = document.querySelectorAll('.mob-tab');
       const sections = document.querySelectorAll('[data-workspace]');
-      if (!tabs.length || !sections.length) return;
+      if (!sections.length) return;
+
+      const isNativeAndroid = Boolean(
+        window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()
+      );
+      let activeMobileTab = 'studio-song';
+
+      const applyMobileVisibility = () => {
+        const isMob = document.body.classList.contains('android-mobile');
+        sections.forEach((sec) => {
+          if (isMob) {
+            sec.classList.toggle('mobile-hidden', sec.dataset.mobileTab !== activeMobileTab);
+          } else {
+            sec.classList.remove('mobile-hidden');
+          }
+        });
+      };
+
+      const syncMobileMode = () => {
+        const isMob = isNativeAndroid || window.innerWidth <= 820;
+        document.body.classList.toggle('android-mobile', isMob);
+        if (this.dom.btnImportBacking) {
+          this.dom.btnImportBacking.textContent = isMob ? '🎵 Select Song from Phone' : 'Load Local Audio (Song)';
+        }
+        applyMobileVisibility();
+      };
 
       tabs.forEach((tab) => {
         tab.addEventListener('click', () => {
@@ -787,6 +813,23 @@
           });
         });
       });
+
+      mobTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          activeMobileTab = tab.dataset.mobileTab || 'studio-song';
+          mobTabs.forEach((t) => t.classList.toggle('active', t === tab));
+          applyMobileVisibility();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          requestAnimationFrame(() => {
+            this.drawEqCurve();
+            this.drawReverbIR();
+            this.drawWaveform();
+          });
+        });
+      });
+
+      syncMobileMode();
+      window.addEventListener('resize', syncMobileMode);
     }
 
     initBackendModeUI() {
