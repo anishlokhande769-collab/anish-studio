@@ -1063,7 +1063,7 @@
       }
 
       // Backing track import (file picker + drag-and-drop + YouTube loader)
-      this.dom.btnImportBacking?.addEventListener('click', () => this.dom.backingInput?.click());
+      this.dom.btnImportBacking?.addEventListener('click', () => this.pickAudioFile('backing'));
       this.dom.backingInput?.addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
         if (file) this.loadAudioFile(file, 'backing');
@@ -1357,7 +1357,7 @@
       });
 
       // Import editable take directly
-      this.dom.btnImportTake?.addEventListener('click', () => this.dom.takeImportInput?.click());
+      this.dom.btnImportTake?.addEventListener('click', () => this.pickAudioFile('take'));
       this.dom.takeImportInput?.addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
         if (file) this.loadAudioFile(file, 'take');
@@ -2642,23 +2642,63 @@
       return { minArr, maxArr, count };
     }
 
-    async loadAudioFile(file, target) {
+    async pickAudioFile(target) {
+      const filePicker = window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()
+        ? window.Capacitor.Plugins && window.Capacitor.Plugins.FilePicker
+        : null;
+
+      if (filePicker && typeof filePicker.pickFiles === 'function') {
+        try {
+          const result = await filePicker.pickFiles({ types: ['audio/*'], readData: true });
+          const picked = result && result.files && result.files[0];
+          if (!picked) return;
+
+          let arrBuf = null;
+          if (picked.blob && typeof picked.blob.arrayBuffer === 'function') {
+            arrBuf = await picked.blob.arrayBuffer();
+          } else if (typeof picked.data === 'string' && picked.data.length > 0) {
+            const b64 = picked.data.includes(',') ? picked.data.split(',')[1] : picked.data;
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            arrBuf = bytes.buffer;
+          } else if (picked.path) {
+            const resp = await fetch(window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(picked.path) : picked.path);
+            arrBuf = await resp.arrayBuffer();
+          }
+
+          if (!arrBuf) {
+            throw new Error('Selected audio file returned empty data.');
+          }
+          await this.loadAudioArrayBuffer(arrBuf, picked.name || 'Android Audio', target);
+          return;
+        } catch (err) {
+          const msg = String(err && err.message ? err.message : err).toLowerCase();
+          if (msg.includes('cancel') || msg.includes('dismiss')) return;
+          // Fall back to standard <input type="file"> if native picker fails unexpectedly
+        }
+      }
+
+      const input = target === 'backing' ? this.dom.backingInput : this.dom.takeImportInput;
+      input?.click();
+    }
+
+    async loadAudioArrayBuffer(arrBuf, fileName, target) {
       try {
         const ctx = await this.ensureAudioContext();
-        const arrBuf = await file.arrayBuffer();
         const decoded = await ctx.decodeAudioData(arrBuf);
         if (target === 'backing') {
           this.backingBuffer = decoded;
           this.backingPeaks = this.computeWaveformPeaks(decoded, 1200);
-          this.backingFileName = file.name;
+          this.backingFileName = fileName;
           this.loadedYtUrl = '';
           if (this.dom.backingName) {
-            this.dom.backingName.textContent = `${file.name} (${decoded.duration.toFixed(1)}s)`;
+            this.dom.backingName.textContent = `${fileName} (${decoded.duration.toFixed(1)}s)`;
           }
           this.updateExportModeUI();
           this.syncYtEmbedState();
           this.drawWaveform();
-          this.setStatus(`Loaded Track 1 karaoke: ${file.name}`, 'ok');
+          this.setStatus(`Loaded Track 1 karaoke: ${fileName}`, 'ok');
         } else {
           this.pushUndoState();
           this.setTakeBuffer(decoded);
@@ -2666,8 +2706,17 @@
           this.selStartSec = null;
           this.selEndSec = null;
           this.updateSelectionUI();
-          this.setStatus(`Loaded audio into editor: ${file.name}`, 'ok');
+          this.setStatus(`Loaded audio into editor: ${fileName}`, 'ok');
         }
+      } catch (err) {
+        this.setStatus(`Failed to decode ${fileName}: ${err.message}`, 'error');
+      }
+    }
+
+    async loadAudioFile(file, target) {
+      try {
+        const arrBuf = await file.arrayBuffer();
+        await this.loadAudioArrayBuffer(arrBuf, file.name, target);
       } catch (err) {
         this.setStatus(`Failed to decode ${file.name}: ${err.message}`, 'error');
       }
