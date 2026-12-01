@@ -124,6 +124,7 @@
       includeBackingInExport: true,
       applyDspInExport: true,
       normalizeExport: false,
+      includeAccompInRec: typeof window !== 'undefined' && Boolean((window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) || window.innerWidth <= 820),
       fadeInMs: 20,
       fadeOutMs: 40,
       fadeCurve: 'equal-power', // 'equal-power' | 'linear'
@@ -634,6 +635,7 @@
         btnDirectMonitor: document.getElementById('btn-direct-monitor'),
         monitorLevelSlider: document.getElementById('monitor-level-slider'),
         monitorLevelVal: document.getElementById('monitor-level-val'),
+        chkRecAccomp: document.getElementById('chk-rec-accomp'),
 
         backingDropzone: document.getElementById('backing-dropzone'),
         backingInput: document.getElementById('backing-file-input'),
@@ -1049,6 +1051,13 @@
           this.monitorGainNode.gain.setTargetAtTime(this.state.monitorLevel, this.audioCtx.currentTime, 0.015);
         }
       });
+      if (this.dom.chkRecAccomp) {
+        this.dom.chkRecAccomp.checked = Boolean(this.state.includeAccompInRec);
+        this.dom.chkRecAccomp.addEventListener('change', (e) => {
+          this.state.includeAccompInRec = Boolean(e.target.checked);
+          this.syncRecordAccompRouting();
+        });
+      }
 
       this.dom.btnCountIn?.addEventListener('click', async () => {
         this.state.countInEnabled = !this.state.countInEnabled;
@@ -1614,7 +1623,21 @@
         throw new Error('getUserMedia is not available in this browser.');
       }
 
-      const deviceId = this.dom.micSelect && this.dom.micSelect.value ? this.dom.micSelect.value : undefined;
+      let deviceId = this.dom.micSelect && this.dom.micSelect.value ? this.dom.micSelect.value : undefined;
+      try {
+        const devs = await navigator.mediaDevices.enumerateDevices();
+        const btRe = /bluetooth|a2dp|sco|hands-free|hfp|headset/i;
+        const hasBtOutput = devs.some((d) => d.kind === 'audiooutput' && btRe.test(d.label || ''));
+        const selectedDev = devs.find((d) => d.kind === 'audioinput' && d.deviceId === deviceId);
+        if (hasBtOutput || (selectedDev && btRe.test(selectedDev.label || ''))) {
+          const builtIn = devs.find((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && !btRe.test(d.label || ''))
+            || devs.find((d) => d.kind === 'audioinput' && !btRe.test(d.label || ''));
+          if (builtIn && builtIn.deviceId) {
+            deviceId = builtIn.deviceId;
+          }
+        }
+      } catch (_) {}
+
       const constraints = {
         audio: {
           deviceId: deviceId ? { exact: deviceId } : undefined,
@@ -1680,11 +1703,24 @@
         `<span class="badge badge-accent">${sr} PCM</span>`;
     }
 
+    syncRecordAccompRouting() {
+      if (!this.tanpuraTabla) return;
+      const dest = (this.state.includeAccompInRec && this.recordMixNode) ? this.recordMixNode : null;
+      this.tanpuraTabla.setRecordDestination(dest);
+    }
+
     /**
      * Captures raw uncompressed 32-bit float PCM chunks.
      * Uses AudioWorklet via Blob URL on HTTP/HTTPS and falls back cleanly to ScriptProcessorNode on file://.
      */
     async attachRawPcmCapture(ctx) {
+      this.recordMixNode = ctx.createGain();
+      this.recordMixDest = typeof ctx.createMediaStreamDestination === 'function' ? ctx.createMediaStreamDestination() : null;
+      this.inputGainNode.connect(this.recordMixNode);
+      if (this.recordMixDest) {
+        this.recordMixNode.connect(this.recordMixDest);
+      }
+      this.syncRecordAccompRouting();
       const handleBlock = (chL, chR) => {
         if (!this.isRecording) return;
         const copyL = new Float32Array(chL.length);
@@ -1734,7 +1770,7 @@
           workletNode.port.onmessage = (e) => handleBlock(e.data.ch0, e.data.ch1);
           this.captureSink = ctx.createGain();
           this.captureSink.gain.value = 0;
-          this.inputGainNode.connect(workletNode);
+          this.recordMixNode.connect(workletNode);
           workletNode.connect(this.captureSink);
           this.captureSink.connect(ctx.destination);
           this.captureNode = workletNode;
@@ -1753,13 +1789,19 @@
       };
       this.captureSink = ctx.createGain();
       this.captureSink.gain.value = 0;
-      this.inputGainNode.connect(sp);
+      this.recordMixNode.connect(sp);
       sp.connect(this.captureSink);
       this.captureSink.connect(ctx.destination);
       this.captureNode = sp;
     }
 
     closeMicGraph() {
+      this.tanpuraTabla?.setRecordDestination(null);
+      if (this.recordMixNode) {
+        try { this.recordMixNode.disconnect(); } catch (_) {}
+        this.recordMixNode = null;
+      }
+      this.recordMixDest = null;
       if (this.captureNode) {
         try { this.captureNode.disconnect(); } catch (_) {}
         if ('onaudioprocess' in this.captureNode) this.captureNode.onaudioprocess = null;

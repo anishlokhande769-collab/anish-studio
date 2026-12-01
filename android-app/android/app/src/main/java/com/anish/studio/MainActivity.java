@@ -28,6 +28,11 @@ public class MainActivity extends BridgeActivity {
         if (audioManager == null) return;
         try {
             audioManager.setMode(AudioManager.MODE_NORMAL);
+            audioManager.stopBluetoothSco();
+            audioManager.setBluetoothScoOn(false);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                audioManager.clearCommunicationDevice();
+            }
             boolean hasExternalOutput = false;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 AudioDeviceInfo[] devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
@@ -49,6 +54,12 @@ public class MainActivity extends BridgeActivity {
             audioManager.setSpeakerphoneOn(!hasExternalOutput);
         } catch (Exception ignored) {
         }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        applyAudioRoute();
     }
 
     @Override
