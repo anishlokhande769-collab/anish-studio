@@ -144,6 +144,29 @@
                 <input id="chk-rec-accomp" type="checkbox" /> Include Tanpura &amp; Tabla in Recording
               </label>
             </div>
+
+            <div class="input-dsp-bar">
+              <label class="slider-inline grow" title="Mic Sensitivity Preamp (100% to 350%; auto-boosts wired headset mics)">
+                <span class="field-lbl">MIC SENSITIVITY</span>
+                <input id="mic-sensitivity-slider" type="range" class="hw-slider" min="100" max="350" step="5" value="150" />
+                <span id="mic-sensitivity-val" class="mono-val">150%</span>
+              </label>
+              <label class="inline-field" title="Adaptive Noise Gate (cuts fan/room noise during silence)">
+                <span class="field-lbl">NOISE GATE</span>
+                <select id="noise-gate-select" class="hw-select">
+                  <option value="off">Off</option>
+                  <option value="-55">Low (-55 dB)</option>
+                  <option value="-46" selected>Medium (-46 dB)</option>
+                  <option value="-36">High (-36 dB)</option>
+                </select>
+              </label>
+              <span id="noise-gate-led" class="gate-led">GATE: IDLE</span>
+              <label class="slider-inline grow" title="Master Output Boost (100% to 200% with safety limiter for earphones, Bluetooth &amp; speakers)">
+                <span class="field-lbl">MASTER BOOST</span>
+                <input id="master-boost-slider" type="range" class="hw-slider" min="100" max="200" step="5" value="125" />
+                <span id="master-boost-val" class="mono-val">125%</span>
+              </label>
+            </div>
           </div>
 
           <div id="backing-dropzone" class="rec-col rec-backing-col">

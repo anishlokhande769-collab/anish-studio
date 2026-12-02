@@ -103,6 +103,10 @@
     return {
       inputGainDb: 0,
       inputMode: 'dual-mono', // 'dual-mono' | 'stereo'
+      micSensitivity: 1.5,
+      micSensitivityManual: false,
+      noiseGateDb: -46,
+      masterBoost: 1.25,
       monitor: false,
       monitorLevel: 0.75,
       countInEnabled: false,
@@ -636,6 +640,12 @@
         monitorLevelSlider: document.getElementById('monitor-level-slider'),
         monitorLevelVal: document.getElementById('monitor-level-val'),
         chkRecAccomp: document.getElementById('chk-rec-accomp'),
+        micSensitivitySlider: document.getElementById('mic-sensitivity-slider'),
+        micSensitivityVal: document.getElementById('mic-sensitivity-val'),
+        noiseGateSelect: document.getElementById('noise-gate-select'),
+        noiseGateLed: document.getElementById('noise-gate-led'),
+        masterBoostSlider: document.getElementById('master-boost-slider'),
+        masterBoostVal: document.getElementById('master-boost-val'),
 
         backingDropzone: document.getElementById('backing-dropzone'),
         backingInput: document.getElementById('backing-file-input'),
@@ -911,6 +921,18 @@
           }
         };
       }
+      if (!this.masterBoostNode && this.audioCtx) {
+        this.masterBoostNode = this.audioCtx.createGain();
+        this.masterBoostNode.gain.setValueAtTime(this.state.masterBoost || 1.25, this.audioCtx.currentTime);
+        this.masterLimiterNode = this.audioCtx.createDynamicsCompressor();
+        this.masterLimiterNode.threshold.setValueAtTime(-0.8, this.audioCtx.currentTime);
+        this.masterLimiterNode.knee.setValueAtTime(0, this.audioCtx.currentTime);
+        this.masterLimiterNode.ratio.setValueAtTime(20, this.audioCtx.currentTime);
+        this.masterLimiterNode.attack.setValueAtTime(0.001, this.audioCtx.currentTime);
+        this.masterLimiterNode.release.setValueAtTime(0.06, this.audioCtx.currentTime);
+        this.masterBoostNode.connect(this.masterLimiterNode);
+        this.masterLimiterNode.connect(this.audioCtx.destination);
+      }
       if (this.audioCtx.state === 'suspended') {
         await this.audioCtx.resume();
       }
@@ -926,6 +948,10 @@
         this.dom.sampleRateBadge.textContent = `${(this.audioCtx.sampleRate / 1000).toFixed(1)} kHz`;
       }
       return this.audioCtx;
+    }
+
+    getMasterOutputNode() {
+      return this.masterBoostNode || (this.audioCtx ? this.audioCtx.destination : null);
     }
 
     buildKnobControls() {
@@ -1058,6 +1084,26 @@
           this.syncRecordAccompRouting();
         });
       }
+      this.dom.micSensitivitySlider?.addEventListener('input', (e) => {
+        const pct = clamp(parseFloat(e.target.value) || 150, 100, 350);
+        this.state.micSensitivity = pct / 100;
+        this.state.micSensitivityManual = true;
+        if (this.dom.micSensitivityVal) this.dom.micSensitivityVal.textContent = `${Math.round(pct)}%`;
+        if (this.micSensitivityNode && this.audioCtx) {
+          this.micSensitivityNode.gain.setTargetAtTime(this.state.micSensitivity, this.audioCtx.currentTime, 0.015);
+        }
+      });
+      this.dom.noiseGateSelect?.addEventListener('change', (e) => {
+        this.state.noiseGateDb = e.target.value === 'off' ? 'off' : clamp(parseFloat(e.target.value) || -46, -65, -25);
+      });
+      this.dom.masterBoostSlider?.addEventListener('input', (e) => {
+        const pct = clamp(parseFloat(e.target.value) || 125, 100, 200);
+        this.state.masterBoost = pct / 100;
+        if (this.dom.masterBoostVal) this.dom.masterBoostVal.textContent = `${Math.round(pct)}%`;
+        if (this.masterBoostNode && this.audioCtx) {
+          this.masterBoostNode.gain.setTargetAtTime(this.state.masterBoost, this.audioCtx.currentTime, 0.015);
+        }
+      });
 
       this.dom.btnCountIn?.addEventListener('click', async () => {
         this.state.countInEnabled = !this.state.countInEnabled;
@@ -1205,7 +1251,7 @@
         this.dom.btnTanpuraToggle.textContent = on ? 'TANPURA: ON' : 'TANPURA: OFF';
         if (on) {
           const ctx = await this.ensureAudioContext();
-          await this.tanpuraTabla.startTanpura(ctx, this.backingSoloActive());
+          await this.tanpuraTabla.startTanpura(ctx, this.backingSoloActive(), this.getMasterOutputNode());
           this.setStatus(`Tanpura Drone ON (${this.tanpuraTabla.state.scaleNote} · ${this.tanpuraTabla.state.tuningHz} Hz).`, 'ok');
         } else {
           this.tanpuraTabla.stopTanpura();
@@ -1242,7 +1288,7 @@
         this.dom.btnTablaToggle.textContent = on ? 'TABLA: ON' : 'TABLA: OFF';
         if (on) {
           const ctx = await this.ensureAudioContext();
-          await this.tanpuraTabla.startTabla(ctx, ctx.currentTime + 0.02, this.backingSoloActive());
+          await this.tanpuraTabla.startTabla(ctx, ctx.currentTime + 0.02, this.backingSoloActive(), this.getMasterOutputNode());
           this.setStatus(`Acoustic Tabla ON (${this.tanpuraTabla.state.tablaBpm} BPM).`, 'ok');
         } else {
           this.tanpuraTabla.stopTabla();
@@ -1659,10 +1705,86 @@
         this.updateMicConstraintBadges(s);
       }
 
+      const trackLabel = (track && track.label) || '';
+      const isWiredHeadset = /wired|earphone|headset/i.test(trackLabel) && !/bluetooth|a2dp|sco|hands-free|hfp/i.test(trackLabel);
+      if (!this.state.micSensitivityManual) {
+        this.state.micSensitivity = isWiredHeadset ? 2.4 : 1.5;
+        if (this.dom.micSensitivitySlider) this.dom.micSensitivitySlider.value = String(Math.round(this.state.micSensitivity * 100));
+        if (this.dom.micSensitivityVal) this.dom.micSensitivityVal.textContent = `${Math.round(this.state.micSensitivity * 100)}%`;
+      }
+
       this.micSource = ctx.createMediaStreamSource(this.micStream);
+
+      // 5-Stage Studio Vocal DSP Chain: HPF(85Hz) -> Noise Gate -> Preamp -> Presence EQ(3.2k) -> Leveler
+      const hpf = ctx.createBiquadFilter();
+      hpf.type = 'highpass';
+      hpf.frequency.setValueAtTime(85, ctx.currentTime);
+      hpf.Q.setValueAtTime(0.7, ctx.currentTime);
+
+      const gateAnalyser = ctx.createAnalyser();
+      gateAnalyser.fftSize = 512;
+      const gateGain = ctx.createGain();
+      gateGain.gain.setValueAtTime(1.0, ctx.currentTime);
+
+      this.micSensitivityNode = ctx.createGain();
+      this.micSensitivityNode.gain.setValueAtTime(this.state.micSensitivity, ctx.currentTime);
+
+      const presenceEq = ctx.createBiquadFilter();
+      presenceEq.type = 'peaking';
+      presenceEq.frequency.setValueAtTime(3200, ctx.currentTime);
+      presenceEq.gain.setValueAtTime(3.0, ctx.currentTime);
+      presenceEq.Q.setValueAtTime(1.2, ctx.currentTime);
+
+      const leveler = ctx.createDynamicsCompressor();
+      leveler.threshold.setValueAtTime(-22, ctx.currentTime);
+      leveler.knee.setValueAtTime(12, ctx.currentTime);
+      leveler.ratio.setValueAtTime(4, ctx.currentTime);
+      leveler.attack.setValueAtTime(0.005, ctx.currentTime);
+      leveler.release.setValueAtTime(0.15, ctx.currentTime);
+
       this.inputGainNode = ctx.createGain();
       this.inputGainNode.gain.setValueAtTime(dbToGain(this.state.inputGainDb), ctx.currentTime);
-      this.micSource.connect(this.inputGainNode);
+
+      this.micSource.connect(hpf);
+      hpf.connect(gateAnalyser);
+      hpf.connect(gateGain);
+      gateGain.connect(this.micSensitivityNode);
+      this.micSensitivityNode.connect(presenceEq);
+      presenceEq.connect(leveler);
+      leveler.connect(this.inputGainNode);
+
+      this._inputDspNodes = [hpf, gateAnalyser, gateGain, this.micSensitivityNode, presenceEq, leveler];
+      const gateBuf = new Float32Array(gateAnalyser.fftSize);
+      this.gateTimerId = setInterval(() => {
+        if (!this.audioCtx) return;
+        const now = this.audioCtx.currentTime;
+        const thresh = this.state.noiseGateDb;
+        if (thresh === 'off') {
+          gateGain.gain.setTargetAtTime(1.0, now, 0.008);
+          if (this.dom.noiseGateLed) {
+            this.dom.noiseGateLed.textContent = 'GATE: OFF';
+            this.dom.noiseGateLed.className = 'gate-led';
+          }
+          return;
+        }
+        gateAnalyser.getFloatTimeDomainData(gateBuf);
+        let sum = 0;
+        for (let i = 0; i < gateBuf.length; i++) sum += gateBuf[i] * gateBuf[i];
+        const rmsDb = gainToDb(Math.sqrt(sum / gateBuf.length));
+        if (rmsDb >= thresh) {
+          gateGain.gain.setTargetAtTime(1.0, now, 0.003); // ~8 ms fast open attack
+          if (this.dom.noiseGateLed) {
+            this.dom.noiseGateLed.textContent = 'GATE: OPEN';
+            this.dom.noiseGateLed.className = 'gate-led open';
+          }
+        } else {
+          gateGain.gain.setTargetAtTime(0.01, now, 0.06); // ~180 ms smooth release
+          if (this.dom.noiseGateLed) {
+            this.dom.noiseGateLed.textContent = 'GATE: CUT';
+            this.dom.noiseGateLed.className = 'gate-led closed';
+          }
+        }
+      }, 10);
 
       // Stereo peak analysers
       const splitter = ctx.createChannelSplitter(2);
@@ -1682,7 +1804,7 @@
         this.monitorGainNode.gain.setValueAtTime(this.state.monitorLevel, ctx.currentTime);
         this.inputGainNode.connect(this.monitorChain.input);
         this.monitorChain.output.connect(this.monitorGainNode);
-        this.monitorGainNode.connect(ctx.destination);
+        this.monitorGainNode.connect(this.getMasterOutputNode());
       }
 
       if (!forMonitorOnly) {
@@ -1796,6 +1918,19 @@
     }
 
     closeMicGraph() {
+      if (this.gateTimerId !== null && this.gateTimerId !== undefined) {
+        clearInterval(this.gateTimerId);
+        this.gateTimerId = null;
+      }
+      if (this.dom.noiseGateLed) {
+        this.dom.noiseGateLed.textContent = 'GATE: IDLE';
+        this.dom.noiseGateLed.className = 'gate-led';
+      }
+      if (this._inputDspNodes) {
+        this._inputDspNodes.forEach((n) => { try { n.disconnect(); } catch (_) {} });
+        this._inputDspNodes = null;
+      }
+      this.micSensitivityNode = null;
       this.tanpuraTabla?.setRecordDestination(null);
       if (this.recordMixNode) {
         try { this.recordMixNode.disconnect(); } catch (_) {}
@@ -2497,7 +2632,7 @@
           this.monitorGainNode.gain.setValueAtTime(this.state.monitorLevel, this.audioCtx.currentTime);
           this.inputGainNode.connect(this.monitorChain.input);
           this.monitorChain.output.connect(this.monitorGainNode);
-          this.monitorGainNode.connect(this.audioCtx.destination);
+          this.monitorGainNode.connect(this.getMasterOutputNode());
         }
         return;
       }
@@ -2578,10 +2713,10 @@
         // Start Track 3 (Tanpura) & Track 4 (Tabla) strictly to headphone output if enabled
         if (this.tanpuraTabla) {
           if (this.tanpuraTabla.state.tanpuraEnabled && !this.tanpuraTabla.tanpuraActive) {
-            this.tanpuraTabla.startTanpura(ctx, this.backingSoloActive());
+            this.tanpuraTabla.startTanpura(ctx, this.backingSoloActive(), this.getMasterOutputNode());
           }
           if (this.tanpuraTabla.state.tablaEnabled && !this.tanpuraTabla.tablaActive) {
-            this.tanpuraTabla.startTabla(ctx, ctx.currentTime + 0.02, this.backingSoloActive());
+            this.tanpuraTabla.startTabla(ctx, ctx.currentTime + 0.02, this.backingSoloActive(), this.getMasterOutputNode());
           }
         }
 
@@ -2600,7 +2735,7 @@
           } else {
             bSrc.connect(this.liveBackingGain);
           }
-          this.liveBackingGain.connect(ctx.destination);
+          this.liveBackingGain.connect(this.getMasterOutputNode());
           bSrc.start(ctx.currentTime, punchInSec);
           this.activeBackingSource = bSrc;
         }
@@ -2878,10 +3013,10 @@
 
       if (this.tanpuraTabla) {
         if (this.tanpuraTabla.state.tanpuraEnabled && !this.tanpuraTabla.tanpuraActive) {
-          this.tanpuraTabla.startTanpura(ctx, this.backingSoloActive());
+          this.tanpuraTabla.startTanpura(ctx, this.backingSoloActive(), this.getMasterOutputNode());
         }
         if (this.tanpuraTabla.state.tablaEnabled && !this.tanpuraTabla.tablaActive) {
-          this.tanpuraTabla.startTabla(ctx, ctx.currentTime + 0.02, this.backingSoloActive());
+          this.tanpuraTabla.startTabla(ctx, ctx.currentTime + 0.02, this.backingSoloActive(), this.getMasterOutputNode());
         }
       }
 
@@ -2916,7 +3051,7 @@
       this.liveTakeGain.connect(splitter);
       splitter.connect(this.playAnalyserL, 0);
       splitter.connect(this.playAnalyserR, 1);
-      this.liveTakeGain.connect(ctx.destination);
+      this.liveTakeGain.connect(this.getMasterOutputNode());
 
       const syncSec = this.backingBuffer ? ((this.state.vocalSyncOffsetMs || 0) / 1000) : 0;
       const t2Pos = startSec - syncSec;

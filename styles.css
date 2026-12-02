@@ -1577,3 +1577,39 @@ body.android-mobile .mobile-bottom-nav {
     grid-template-columns: 1fr;
   }
 }
+
+/* Studio Input DSP Bar & Noise Gate LED */
+.input-dsp-bar {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-metal);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.gate-led {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-hi);
+  background: var(--bg-recess);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.gate-led.open {
+  border-color: var(--green);
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.35);
+}
+
+.gate-led.closed {
+  border-color: var(--amber);
+  background: rgba(245, 166, 35, 0.14);
+  color: #fcd34d;
+}

@@ -758,7 +758,7 @@
       }
     }
 
-    async startTanpura(ctx, anyOtherSolo) {
+    async startTanpura(ctx, anyOtherSolo, destNode) {
       this.stopTanpura();
       const buf = await this.loadTanpuraSample(ctx, this.state.scaleNote);
       if (!buf || !this.state.tanpuraEnabled) return false;
@@ -767,7 +767,7 @@
       const g = this.getEffectiveGains(anyOtherSolo);
       this.tanpuraGainNode.gain.setValueAtTime(0.0001, ctx.currentTime);
       this.tanpuraGainNode.gain.linearRampToValueAtTime(g.t3, ctx.currentTime + 0.12);
-      this.tanpuraGainNode.connect(ctx.destination);
+      this.tanpuraGainNode.connect(destNode || ctx.destination);
       if (this.recordDestNode) {
         try { this.tanpuraGainNode.connect(this.recordDestNode); } catch (_) {}
       }
@@ -818,7 +818,7 @@
       }
     }
 
-    async startTabla(ctx, startTime, anyOtherSolo) {
+    async startTabla(ctx, startTime, anyOtherSolo, destNode) {
       this.stopTabla();
       await Promise.all([
         this.loadTablaSamples(ctx),
@@ -829,7 +829,7 @@
       this.tablaGainNode = ctx.createGain();
       const g = this.getEffectiveGains(anyOtherSolo);
       this.tablaGainNode.gain.setValueAtTime(g.t4, ctx.currentTime);
-      this.tablaGainNode.connect(ctx.destination);
+      this.tablaGainNode.connect(destNode || ctx.destination);
       if (this.recordDestNode) {
         try { this.tablaGainNode.connect(this.recordDestNode); } catch (_) {}
       }
