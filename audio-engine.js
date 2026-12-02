@@ -1084,7 +1084,7 @@
           this.syncRecordAccompRouting();
         });
       }
-      this.dom.micSensitivitySlider?.addEventListener('input', (e) => {
+      this.micSensitivitySlider?.addEventListener('input', (e) => {
         const pct = clamp(parseFloat(e.target.value) || 150, 100, 350);
         this.state.micSensitivity = pct / 100;
         this.state.micSensitivityManual = true;
@@ -1092,9 +1092,11 @@
         if (this.micSensitivityNode && this.audioCtx) {
           this.micSensitivityNode.gain.setTargetAtTime(this.state.micSensitivity, this.audioCtx.currentTime, 0.015);
         }
+        this.syncOboeDspParams();
       });
       this.dom.noiseGateSelect?.addEventListener('change', (e) => {
         this.state.noiseGateDb = e.target.value === 'off' ? 'off' : clamp(parseFloat(e.target.value) || -46, -65, -25);
+        this.syncOboeDspParams();
       });
       this.dom.masterBoostSlider?.addEventListener('input', (e) => {
         const pct = clamp(parseFloat(e.target.value) || 125, 100, 200);
@@ -2654,6 +2656,25 @@
       }
     }
 
+    getOboePlugin() {
+      const cap = window.Capacitor;
+      if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) {
+        return cap.Plugins && cap.Plugins.OboeStudio ? cap.Plugins.OboeStudio : null;
+      }
+      return null;
+    }
+
+    syncOboeDspParams() {
+      const oboe = this.getOboePlugin();
+      if (!oboe || typeof oboe.setDspParams !== 'function') return;
+      const gateThresh = this.state.noiseGateDb === 'off' ? -100 : (this.state.noiseGateDb || -46);
+      oboe.setDspParams({
+        gain: this.state.micSensitivity || 1.5,
+        gateThreshold: gateThresh,
+        rnnoiseEnabled: true
+      }).catch(() => {});
+    }
+
     async toggleRecord() {
       if (this.isCountingIn && this.countInAbort) {
         this.countInAbort();
@@ -2697,7 +2718,25 @@
         this.recPunchInSec = punchInSec;
         this.liveRecPeaks = [];
 
-        await this.openMicGraph(false);
+        const oboe = this.getOboePlugin();
+        if (oboe) {
+          this.syncOboeDspParams();
+          await oboe.startCapture();
+          this.usingOboeCapture = true;
+          this.oboeRecStartTime = ctx.currentTime;
+          this.oboeMeterTimerId = setInterval(async () => {
+            if (!this.isRecording || !this.usingOboeCapture) return;
+            try {
+              const lvl = await oboe.getInputLevel();
+              const db = typeof lvl?.db === 'number' ? lvl.db : -60;
+              this.oboeCurrentDb = db;
+              this.liveRecPeaks.push(clamp(dbToGain(db), 0, 1));
+            } catch (_) {}
+          }, 50);
+        } else {
+          this.usingOboeCapture = false;
+          await this.openMicGraph(false);
+        }
         this.acquireWakeLock();
         if (this.backingBuffer || hasYtUrl) {
           await this.prebufferAndPlayYt(punchInSec);
@@ -3210,6 +3249,36 @@
         if (this.activeBackingSource) {
           try { this.activeBackingSource.stop(); this.activeBackingSource.disconnect(); } catch (_) {}
           this.activeBackingSource = null;
+        }
+        if (this.usingOboeCapture) {
+          this.usingOboeCapture = false;
+          if (this.oboeMeterTimerId) {
+            clearInterval(this.oboeMeterTimerId);
+            this.oboeMeterTimerId = null;
+          }
+          const oboe = this.getOboePlugin();
+          if (oboe) {
+            oboe.stopCapture().then(async (res) => {
+              if (res && res.ok && res.base64) {
+                const bin = atob(res.base64);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                const ctx = await this.ensureAudioContext();
+                const decoded = await ctx.decodeAudioData(bytes.buffer);
+                this.pushUndoState();
+                this.setTakeBuffer(decoded);
+                this.playheadSec = 0;
+                this.setStatus(`Captured ${decoded.duration.toFixed(2)}s @ 48.0 kHz (Oboe + RNNoise)`, 'ok');
+              } else {
+                this.setStatus('Oboe capture stopped (no audio captured).', 'warn');
+              }
+              if (this.audioCtx) this.audioCtx.resume().catch(() => {});
+            }).catch((err) => {
+              this.setStatus(`Oboe stop error: ${err.message}`, 'error');
+            });
+          }
+          this.syncYtEmbedTransport('stop', 0);
+          return;
         }
         this.closeMicGraph();
         if (this.audioCtx) {
@@ -4174,7 +4243,10 @@
         let dbL = -60;
         let dbR = -60;
 
-        if (this.meterAnalyserL && (this.isRecording || this.state.monitor)) {
+        if (this.isRecording && this.usingOboeCapture) {
+          dbL = typeof this.oboeCurrentDb === 'number' ? this.oboeCurrentDb : -60;
+          dbR = dbL;
+        } else if (this.meterAnalyserL && (this.isRecording || this.state.monitor)) {
           dbL = this.sampleAnalyserDb(this.meterAnalyserL);
           dbR = this.sampleAnalyserDb(this.meterAnalyserR);
         } else if (this.isPlaying && this.playAnalyserL) {
@@ -4198,7 +4270,9 @@
         this.drawMeters(dbL, dbR, gr);
 
         if (this.isRecording) {
-          const recSec = (this.recPunchInSec || 0) + this.recSampleCount / (this.audioCtx ? this.audioCtx.sampleRate : TARGET_SAMPLE_RATE);
+          const recSec = this.usingOboeCapture
+            ? Math.max(0, (this.audioCtx ? this.audioCtx.currentTime : 0) - (this.oboeRecStartTime || 0))
+            : (this.recPunchInSec || 0) + this.recSampleCount / (this.audioCtx ? this.audioCtx.sampleRate : TARGET_SAMPLE_RATE);
           if (this.dom.timecode) this.dom.timecode.textContent = formatTime(recSec);
           if (this.useLocalVideo && this.dom.karaokeVideo && this.backingBuffer) {
             const v = this.dom.karaokeVideo;
@@ -4224,6 +4298,43 @@
         this.rafId = requestAnimationFrame(tick);
       };
       this.rafId = requestAnimationFrame(tick);
+    }
+
+    async saveOrShareExport(blob, filename) {
+      const cap = window.Capacitor;
+      if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform() && cap.Plugins && cap.Plugins.Filesystem) {
+        const base64Data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const res = typeof reader.result === 'string' ? reader.result : '';
+            resolve(res.includes(',') ? res.split(',')[1] : res);
+          };
+          reader.onerror = () => reject(new Error('Failed to encode WAV for Android storage.'));
+          reader.readAsDataURL(blob);
+        });
+        const relPath = `Anish-Studio/${filename}`;
+        const writeRes = await cap.Plugins.Filesystem.writeFile({
+          path: relPath,
+          data: base64Data,
+          directory: 'DOCUMENTS',
+          recursive: true
+        });
+        if (cap.Plugins.Share && typeof cap.Plugins.Share.share === 'function' && writeRes && writeRes.uri) {
+          try {
+            await cap.Plugins.Share.share({
+              title: filename,
+              text: 'Exported from Anish Studio',
+              url: writeRes.uri,
+              dialogTitle: 'Save or Share Audio Track'
+            });
+          } catch (_) {
+            // User dismissed share sheet; file is already saved in Documents/Anish-Studio/
+          }
+        }
+        return `Documents/${relPath}`;
+      }
+      global.StudioWavExporter.triggerDownload(blob, filename);
+      return '';
     }
 
     async exportWav(bitDepth, mode) {
@@ -4296,12 +4407,13 @@
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         const tag = isMaster ? 'MasterMix' : (isStem ? 'VocalsStem' : 'Solo');
         const filename = `Studio-${tag}-${stamp}-48kHz-${bitDepth}bit.wav`;
-        global.StudioWavExporter.triggerDownload(result.blob, filename);
+        const savedPath = await this.saveOrShareExport(result.blob, filename);
 
         const elapsedMs = Math.round(performance.now() - t0);
         const mb = (result.byteLength / (1024 * 1024)).toFixed(2);
         const peakTxt = Number.isFinite(result.peakDb) ? `${result.peakDb.toFixed(1)} dBFS` : '-∞ dBFS';
-        const msg = `Exported ${filename} (${mb} MB · Peak ${peakTxt} · Rendered in ${elapsedMs} ms)`;
+        const locTxt = savedPath ? ` · Saved to ${savedPath}` : '';
+        const msg = `Exported ${filename} (${mb} MB · Peak ${peakTxt} · ${elapsedMs} ms)${locTxt}`;
         if (this.dom.exportStatus) this.dom.exportStatus.textContent = msg;
         this.setStatus(msg, 'ok');
       } catch (err) {
