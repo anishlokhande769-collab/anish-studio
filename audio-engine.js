@@ -129,7 +129,7 @@
       includeBackingInExport: true,
       applyDspInExport: true,
       normalizeExport: false,
-      includeAccompInRec: true,
+      includeAccompInRec: false,
       fadeInMs: 20,
       fadeOutMs: 40,
       fadeCurve: 'equal-power', // 'equal-power' | 'linear'
@@ -1290,7 +1290,7 @@
         this.tanpuraTabla.state.scaleNote = e.target.value;
         if (this.tanpuraTabla.state.tanpuraEnabled && this.tanpuraTabla.tanpuraActive) {
           const ctx = await this.ensureAudioContext();
-          await this.tanpuraTabla.startTanpura(ctx, this.backingSoloActive());
+          await this.tanpuraTabla.startTanpura(ctx, this.backingSoloActive(), this.getMasterOutputNode());
         }
         this.setStatus(`Scale (Sa) set to ${e.target.value} (Tanpura + Tabla Dayan tuned).`, 'info');
       });
@@ -1328,7 +1328,7 @@
         this.tanpuraTabla.state.tablaTaalId = e.target.value;
         this.tanpuraTabla.tablaMatraIdx = 0;
         if (this.tanpuraTabla.tablaActive && this.audioCtx) {
-          await this.tanpuraTabla.startTabla(this.audioCtx, this.audioCtx.currentTime + 0.02, this.backingSoloActive());
+          await this.tanpuraTabla.startTabla(this.audioCtx, this.audioCtx.currentTime + 0.02, this.backingSoloActive(), this.getMasterOutputNode());
         }
         this.setStatus(`Taal selected: ${e.target.options[e.target.selectedIndex]?.text || e.target.value}`, 'info');
       });
@@ -1350,7 +1350,7 @@
           clearTimeout(tablaBpmTimer);
           tablaBpmTimer = setTimeout(() => {
             if (this.tanpuraTabla.tablaActive && this.audioCtx) {
-              this.tanpuraTabla.startTabla(this.audioCtx, this.audioCtx.currentTime + 0.02, this.backingSoloActive());
+              this.tanpuraTabla.startTabla(this.audioCtx, this.audioCtx.currentTime + 0.02, this.backingSoloActive(), this.getMasterOutputNode());
             }
           }, 70);
         }
@@ -2825,12 +2825,12 @@
           this.startMetronomeScheduler(ctx, metroStartTime, 0);
         }
 
-        // Start Track 3 (Tanpura) & Track 4 (Tabla) strictly to headphone output if enabled
+        // Start Track 3 (Tanpura) & Track 4 (Tabla) cleanly at beat 1 (0 ms phase) with the recorder
         if (this.tanpuraTabla) {
           if (this.tanpuraTabla.state.tanpuraEnabled && !this.tanpuraTabla.tanpuraActive) {
             this.tanpuraTabla.startTanpura(ctx, this.backingSoloActive(), this.getMasterOutputNode());
           }
-          if (this.tanpuraTabla.state.tablaEnabled && !this.tanpuraTabla.tablaActive) {
+          if (this.tanpuraTabla.state.tablaEnabled) {
             this.tanpuraTabla.startTabla(ctx, ctx.currentTime + 0.02, this.backingSoloActive(), this.getMasterOutputNode());
           }
         }
@@ -3137,7 +3137,7 @@
         if (this.tanpuraTabla.state.tanpuraEnabled && !this.tanpuraTabla.tanpuraActive) {
           this.tanpuraTabla.startTanpura(ctx, this.backingSoloActive(), this.getMasterOutputNode());
         }
-        if (this.tanpuraTabla.state.tablaEnabled && !this.tanpuraTabla.tablaActive) {
+        if (this.tanpuraTabla.state.tablaEnabled) {
           this.tanpuraTabla.startTabla(ctx, ctx.currentTime + 0.02, this.backingSoloActive(), this.getMasterOutputNode());
         }
       }

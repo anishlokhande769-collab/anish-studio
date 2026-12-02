@@ -580,6 +580,7 @@
       this.tanpuraActive = false;
       this.tablaActive = false;
       this.tablaTimerId = null;
+      this.tablaUiTimers = new Set();
       this.tablaNextTime = 0;
       this.tablaMatraIdx = 0;
 
@@ -587,14 +588,14 @@
         scaleNote: 'C',
         tuningHz: 440,
         tanpuraEnabled: false,
-        tanpuraGain: 0.55,
+        tanpuraGain: 0.45,
         tanpuraMuted: false,
         tanpuraSolo: false,
         tablaEnabled: false,
         tablaTaalId: 'teentaal',
         tablaBpm: 120,
         tablaFillMode: 'subtle', // 'subtle' | 'live' | 'steady'
-        tablaGain: 0.70,
+        tablaGain: 0.50,
         tablaMuted: false,
         tablaSolo: false
       };
@@ -758,6 +759,32 @@
       }
     }
 
+    buildAccompDeHarshBus(ctx, destNode) {
+      const now = ctx.currentTime || 0;
+      const input = ctx.createGain();
+      const warmth = ctx.createBiquadFilter();
+      warmth.type = 'peaking';
+      warmth.frequency.setValueAtTime(210, now);
+      warmth.gain.setValueAtTime(2.5, now);
+      warmth.Q.setValueAtTime(1.0, now);
+
+      const deHarsh = ctx.createBiquadFilter();
+      deHarsh.type = 'highshelf';
+      deHarsh.frequency.setValueAtTime(3400, now);
+      deHarsh.gain.setValueAtTime(-5.5, now);
+
+      const smoothLpf = ctx.createBiquadFilter();
+      smoothLpf.type = 'lowpass';
+      smoothLpf.frequency.setValueAtTime(7500, now);
+      smoothLpf.Q.setValueAtTime(0.7, now);
+
+      input.connect(warmth);
+      warmth.connect(deHarsh);
+      deHarsh.connect(smoothLpf);
+      smoothLpf.connect(destNode || ctx.destination);
+      return input;
+    }
+
     async startTanpura(ctx, anyOtherSolo, destNode) {
       this.stopTanpura();
       const buf = await this.loadTanpuraSample(ctx, this.state.scaleNote);
@@ -767,7 +794,8 @@
       const g = this.getEffectiveGains(anyOtherSolo);
       this.tanpuraGainNode.gain.setValueAtTime(0.0001, ctx.currentTime);
       this.tanpuraGainNode.gain.linearRampToValueAtTime(g.t3, ctx.currentTime + 0.12);
-      this.tanpuraGainNode.connect(destNode || ctx.destination);
+      const busIn = this.buildAccompDeHarshBus(ctx, destNode || ctx.destination);
+      this.tanpuraGainNode.connect(busIn);
       if (this.recordDestNode) {
         try { this.tanpuraGainNode.connect(this.recordDestNode); } catch (_) {}
       }
@@ -829,7 +857,8 @@
       this.tablaGainNode = ctx.createGain();
       const g = this.getEffectiveGains(anyOtherSolo);
       this.tablaGainNode.gain.setValueAtTime(g.t4, ctx.currentTime);
-      this.tablaGainNode.connect(destNode || ctx.destination);
+      const busIn = this.buildAccompDeHarshBus(ctx, destNode || ctx.destination);
+      this.tablaGainNode.connect(busIn);
       if (this.recordDestNode) {
         try { this.tablaGainNode.connect(this.recordDestNode); } catch (_) {}
       }
@@ -912,9 +941,11 @@
             const delayMs = Math.max(0, (this.tablaNextTime - ctx.currentTime) * 1000);
             const mNum = matra + 1;
             const bStr = Array.isArray(bol) ? bol.join('-') : bol;
-            setTimeout(() => {
+            const tid = setTimeout(() => {
+              this.tablaUiTimers?.delete(tid);
               if (this.tablaActive) this.onMatraTick(mNum, taal.matras, feel.marker, bStr);
             }, delayMs);
+            this.tablaUiTimers?.add(tid);
           }
 
           this.tablaNextTime += beatSec;
@@ -931,6 +962,10 @@
       if (this.tablaTimerId !== null) {
         clearInterval(this.tablaTimerId);
         this.tablaTimerId = null;
+      }
+      if (this.tablaUiTimers) {
+        this.tablaUiTimers.forEach((id) => clearTimeout(id));
+        this.tablaUiTimers.clear();
       }
       if (this.tablaLoopSource) {
         try { this.tablaLoopSource.stop(); this.tablaLoopSource.disconnect(); } catch (_) {}
@@ -956,13 +991,15 @@
     renderOffline(offlineCtx, durationSec, gains) {
       if (!offlineCtx || durationSec <= 0) return;
 
+      const offlineDeHarshBus = this.buildAccompDeHarshBus(offlineCtx, offlineCtx.destination);
+
       // Track 3: Tanpura
       if (this.state.tanpuraEnabled && gains.t3 > 0.001) {
         const buf = this.tanpuraBuffers.get(this.state.scaleNote);
         if (buf) {
           const t3Gain = offlineCtx.createGain();
           t3Gain.gain.setValueAtTime(gains.t3, 0);
-          t3Gain.connect(offlineCtx.destination);
+          t3Gain.connect(offlineDeHarshBus);
           const src = offlineCtx.createBufferSource();
           src.buffer = buf;
           src.loop = true;
@@ -977,7 +1014,7 @@
       if (this.state.tablaEnabled && gains.t4 > 0.001) {
         const t4Gain = offlineCtx.createGain();
         t4Gain.gain.setValueAtTime(gains.t4, 0);
-        t4Gain.connect(offlineCtx.destination);
+        t4Gain.connect(offlineDeHarshBus);
         const bus = buildTablaAcousticBus(offlineCtx, t4Gain);
         const openVoices = [];
         const rng = mulberry32(0x7AB1A999);
