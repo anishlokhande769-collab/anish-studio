@@ -12,7 +12,8 @@ add_library(rnnoise STATIC
     rnnoise/celt_lpc.c
 )
 target_include_directories(rnnoise PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/rnnoise)
-target_compile_options(rnnoise PRIVATE -O3 -ffast-math -Wno-unused-result)
+target_compile_definitions(rnnoise PRIVATE RNNOISE_BUILD FLOAT_APPROX)
+target_compile_options(rnnoise PRIVATE -O3 -fno-fast-math -Wno-unused-result)
 
 add_library(oboe_studio SHARED
     oboe_studio_engine.cpp
