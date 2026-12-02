@@ -103,7 +103,7 @@
     return {
       inputGainDb: 0,
       inputMode: 'dual-mono', // 'dual-mono' | 'stereo'
-      micSensitivity: 1.5,
+      micSensitivity: 1.8,
       micSensitivityManual: false,
       noiseGateDb: -46,
       masterBoost: 1.25,
@@ -128,7 +128,7 @@
       includeBackingInExport: true,
       applyDspInExport: true,
       normalizeExport: false,
-      includeAccompInRec: typeof window !== 'undefined' && Boolean((window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) || window.innerWidth <= 820),
+      includeAccompInRec: true,
       fadeInMs: 20,
       fadeOutMs: 40,
       fadeCurve: 'equal-power', // 'equal-power' | 'linear'
@@ -1084,8 +1084,8 @@
           this.syncRecordAccompRouting();
         });
       }
-      this.micSensitivitySlider?.addEventListener('input', (e) => {
-        const pct = clamp(parseFloat(e.target.value) || 150, 100, 350);
+      const onMicSensitivityChange = (e) => {
+        const pct = clamp(parseFloat(e.target.value) || 180, 100, 400);
         this.state.micSensitivity = pct / 100;
         this.state.micSensitivityManual = true;
         if (this.dom.micSensitivityVal) this.dom.micSensitivityVal.textContent = `${Math.round(pct)}%`;
@@ -1093,7 +1093,9 @@
           this.micSensitivityNode.gain.setTargetAtTime(this.state.micSensitivity, this.audioCtx.currentTime, 0.015);
         }
         this.syncOboeDspParams();
-      });
+      };
+      this.dom.micSensitivitySlider?.addEventListener('input', onMicSensitivityChange);
+      this.dom.micSensitivitySlider?.addEventListener('change', onMicSensitivityChange);
       this.dom.noiseGateSelect?.addEventListener('change', (e) => {
         this.state.noiseGateDb = e.target.value === 'off' ? 'off' : clamp(parseFloat(e.target.value) || -46, -65, -25);
         this.syncOboeDspParams();
@@ -1710,7 +1712,7 @@
       const trackLabel = (track && track.label) || '';
       const isWiredHeadset = /wired|earphone|headset/i.test(trackLabel) && !/bluetooth|a2dp|sco|hands-free|hfp/i.test(trackLabel);
       if (!this.state.micSensitivityManual) {
-        this.state.micSensitivity = isWiredHeadset ? 2.4 : 1.5;
+        this.state.micSensitivity = isWiredHeadset ? 2.5 : 1.8;
         if (this.dom.micSensitivitySlider) this.dom.micSensitivitySlider.value = String(Math.round(this.state.micSensitivity * 100));
         if (this.dom.micSensitivityVal) this.dom.micSensitivityVal.textContent = `${Math.round(this.state.micSensitivity * 100)}%`;
       }
@@ -2718,25 +2720,9 @@
         this.recPunchInSec = punchInSec;
         this.liveRecPeaks = [];
 
-        const oboe = this.getOboePlugin();
-        if (oboe) {
-          this.syncOboeDspParams();
-          await oboe.startCapture();
-          this.usingOboeCapture = true;
-          this.oboeRecStartTime = ctx.currentTime;
-          this.oboeMeterTimerId = setInterval(async () => {
-            if (!this.isRecording || !this.usingOboeCapture) return;
-            try {
-              const lvl = await oboe.getInputLevel();
-              const db = typeof lvl?.db === 'number' ? lvl.db : -60;
-              this.oboeCurrentDb = db;
-              this.liveRecPeaks.push(clamp(dbToGain(db), 0, 1));
-            } catch (_) {}
-          }, 50);
-        } else {
-          this.usingOboeCapture = false;
-          await this.openMicGraph(false);
-        }
+        await ctx.resume();
+        this.usingOboeCapture = false;
+        await this.openMicGraph(false);
         this.acquireWakeLock();
         if (this.backingBuffer || hasYtUrl) {
           await this.prebufferAndPlayYt(punchInSec);
