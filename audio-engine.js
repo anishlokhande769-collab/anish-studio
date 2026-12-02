@@ -1142,6 +1142,9 @@
       });
       this.dom.btnAbFx?.addEventListener('click', () => {
         this.state.abDry = !this.state.abDry;
+        if (this.takeHasBakedPreset) {
+          this.state.forceLiveFxOnBaked = !this.state.abDry;
+        }
         this.dom.btnAbFx.classList.toggle('active', this.state.abDry);
         this.dom.btnAbFx.textContent = this.state.abDry ? 'A/B: DRY' : 'A/B: FX ON';
         this.syncLiveDsp();
@@ -2942,7 +2945,9 @@
       }
 
       this.pushUndoState();
-      this.setTakeBuffer(buf);
+      buf.bakedPreset = Boolean(this.recordDspChain);
+      this.state.forceLiveFxOnBaked = false;
+      this.setTakeBuffer(buf, { bakedPreset: buf.bakedPreset });
       this.playheadSec = punchSample > 0 ? this.recPunchInSec : 0;
       this.selStartSec = null;
       this.selEndSec = null;
@@ -2953,13 +2958,18 @@
       this.setStatus(`Captured ${buf.duration.toFixed(2)}s @ ${(sr / 1000).toFixed(1)} kHz PCM${compMsg}${punchMsg}`, 'ok');
     }
 
-    setTakeBuffer(buffer) {
+    setTakeBuffer(buffer, opts) {
       this.takeBuffer = buffer;
+      this.takeHasBakedPreset = Boolean((opts && opts.bakedPreset) || (buffer && buffer.bakedPreset));
       this.takePeaks = buffer ? this.computeWaveformPeaks(buffer, 1600) : null;
       if (this.dom.durationDisplay) {
         this.dom.durationDisplay.textContent = formatTime(buffer ? buffer.duration : 0);
       }
       this.drawWaveform();
+    }
+
+    shouldBypassLiveChain() {
+      return Boolean(this.state.abDry || (this.takeHasBakedPreset && !this.state.forceLiveFxOnBaked));
     }
 
     computeWaveformPeaks(buffer, buckets) {
@@ -3133,7 +3143,7 @@
       }
 
       // Build live DSP chain exclusively for Track 2 + stereo meter
-      const effDsp = this.state.abDry
+      const effDsp = this.shouldBypassLiveChain()
         ? {
             eq: { ...this.state.dsp.eq, bypass: true },
             comp: { ...this.state.dsp.comp, bypass: true },
@@ -3396,7 +3406,7 @@
 
       for (const ch of chains) {
         const n = ch.nodes;
-        const ab = this.state.abDry;
+        const ab = ch === this.liveChain ? this.shouldBypassLiveChain() : this.state.abDry;
         n.eqDry.gain.setTargetAtTime((ab || d.eq.bypass) ? 1 : 0, now, 0.015);
         n.eqWet.gain.setTargetAtTime((ab || d.eq.bypass) ? 0 : 1, now, 0.015);
         d.eq.bands.forEach((b, i) => {
@@ -3692,7 +3702,9 @@
       this.state.fadeOutMs = snap.fadeOutMs;
       if (this.dom.fadeInInput) this.dom.fadeInInput.value = String(snap.fadeInMs);
       if (this.dom.fadeOutInput) this.dom.fadeOutInput.value = String(snap.fadeOutMs);
-      this.setTakeBuffer(buf);
+      buf.bakedPreset = Boolean(this.recordDspChain);
+      this.state.forceLiveFxOnBaked = false;
+      this.setTakeBuffer(buf, { bakedPreset: buf.bakedPreset });
     }
 
     async undo() {
@@ -4459,7 +4471,7 @@
           backingGain: gains.t1,
           backingPan: this.state.backingPan,
           backingLatencyMs: 0,
-          applyDsp: this.state.applyDspInExport && !this.state.abDry,
+          applyDsp: this.state.applyDspInExport && !this.shouldBypassLiveChain(),
           dspState: this.state.dsp,
           reverbOptions: {
             decayScale: this.state.dsp.reverb.decayScale,
