@@ -106,6 +106,7 @@
       micSensitivity: 1.8,
       micSensitivityManual: false,
       noiseGateDb: -46,
+      noiseGateManual: false,
       masterBoost: 1.25,
       monitor: false,
       monitorLevel: 0.75,
@@ -597,6 +598,13 @@
       this.bindEvents();
       this.updateEnvBadge();
       this.refreshMicrophones(false);
+      this.applyAudioRouteDefaults();
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
+        navigator.mediaDevices.addEventListener('devicechange', () => {
+          this.refreshMicrophones(false);
+          this.applyAudioRouteDefaults();
+        });
+      }
       this.drawEqCurve();
       this.updateReverbIR();
       this.drawWaveform();
@@ -1097,7 +1105,8 @@
       this.dom.micSensitivitySlider?.addEventListener('input', onMicSensitivityChange);
       this.dom.micSensitivitySlider?.addEventListener('change', onMicSensitivityChange);
       this.dom.noiseGateSelect?.addEventListener('change', (e) => {
-        this.state.noiseGateDb = e.target.value === 'off' ? 'off' : clamp(parseFloat(e.target.value) || -46, -65, -25);
+        this.state.noiseGateManual = true;
+        this.state.noiseGateDb = e.target.value === 'off' ? 'off' : clamp(parseFloat(e.target.value) || -46, -68, -25);
         this.syncOboeDspParams();
       });
       this.dom.masterBoostSlider?.addEventListener('input', (e) => {
@@ -1148,6 +1157,8 @@
         if (STRIP_PRESETS[key]) {
           this.state.dsp = JSON.parse(JSON.stringify(STRIP_PRESETS[key]));
           this.refreshKnobDisplays();
+          this.syncLiveDsp();
+          this.updateReverbIR();
           this.setStatus(`Loaded preset: ${STRIP_PRESETS[key].name}`, 'ok');
         }
       });
@@ -1174,6 +1185,13 @@
             this.audioCtx.resume().catch(() => {});
           }
           this.refreshMicrophones(false);
+      this.applyAudioRouteDefaults();
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
+        navigator.mediaDevices.addEventListener('devicechange', () => {
+          this.refreshMicrophones(false);
+          this.applyAudioRouteDefaults();
+        });
+      }
         });
       }
 
@@ -1665,6 +1683,65 @@
       }
     }
 
+    async detectAudioRouteMode() {
+      const fallback = { isSpeakerMode: true, isWiredHeadset: false, isBluetooth: false, primaryMicId: undefined };
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return fallback;
+      try {
+        const devs = await navigator.mediaDevices.enumerateDevices();
+        const btRe = /bluetooth|a2dp|sco|hands-free|hfp|ble/i;
+        const wiredRe = /wired|earphone|headphone|headset|usb.*audio|3\.5mm/i;
+        const badMicRe = /bluetooth|a2dp|sco|hands-free|hfp|earpiece|communication|telephony/i;
+        const primaryRe = /bottom|main|back|built-in|internal|mic/i;
+
+        const isBluetooth = devs.some((d) => (d.kind === 'audiooutput' || d.kind === 'audioinput') && btRe.test(d.label || ''));
+        const isWiredHeadset = devs.some((d) => (d.kind === 'audiooutput' || d.kind === 'audioinput') && wiredRe.test(d.label || '') && !btRe.test(d.label || ''));
+        const isSpeakerMode = !(isWiredHeadset || isBluetooth);
+
+        const inputs = devs.filter((d) => d.kind === 'audioinput' && d.deviceId && !badMicRe.test(d.label || ''));
+        const preferred = inputs.find((d) => d.deviceId !== 'default' && primaryRe.test(d.label || ''))
+          || inputs.find((d) => d.deviceId !== 'default')
+          || inputs[0];
+
+        return {
+          isSpeakerMode,
+          isWiredHeadset,
+          isBluetooth,
+          primaryMicId: preferred ? preferred.deviceId : undefined
+        };
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    async applyAudioRouteDefaults() {
+      const route = await this.detectAudioRouteMode();
+      this.isSpeakerMode = route.isSpeakerMode;
+
+      if (!this.state.noiseGateManual) {
+        this.state.noiseGateDb = route.isSpeakerMode ? -68 : -46;
+        if (this.dom.noiseGateSelect) {
+          this.dom.noiseGateSelect.value = String(this.state.noiseGateDb);
+        }
+      }
+
+      if (!this.state.micSensitivityManual) {
+        this.state.micSensitivity = route.isSpeakerMode ? 2.2 : (route.isWiredHeadset ? 2.5 : 1.8);
+        const pct = Math.round(this.state.micSensitivity * 100);
+        if (this.dom.micSensitivitySlider) this.dom.micSensitivitySlider.value = String(pct);
+        if (this.dom.micSensitivityVal) this.dom.micSensitivityVal.textContent = `${pct}%`;
+        if (this.micSensitivityNode && this.audioCtx) {
+          this.micSensitivityNode.gain.setTargetAtTime(this.state.micSensitivity, this.audioCtx.currentTime, 0.015);
+        }
+      }
+
+      if (this._micHpfNode && this.audioCtx) {
+        this._micHpfNode.frequency.setTargetAtTime(route.isSpeakerMode ? 100 : 85, this.audioCtx.currentTime, 0.015);
+      }
+
+      this.syncRecordAccompRouting();
+      return route;
+    }
+
     async openMicGraph(forMonitorOnly) {
       const ctx = await this.ensureAudioContext();
       this.closeMicGraph();
@@ -1673,17 +1750,15 @@
         throw new Error('getUserMedia is not available in this browser.');
       }
 
+      const route = await this.applyAudioRouteDefaults();
       let deviceId = this.dom.micSelect && this.dom.micSelect.value ? this.dom.micSelect.value : undefined;
       try {
         const devs = await navigator.mediaDevices.enumerateDevices();
-        const btRe = /bluetooth|a2dp|sco|hands-free|hfp|headset/i;
-        const hasBtOutput = devs.some((d) => d.kind === 'audiooutput' && btRe.test(d.label || ''));
+        const badMicRe = /bluetooth|a2dp|sco|hands-free|hfp|earpiece|communication|telephony/i;
         const selectedDev = devs.find((d) => d.kind === 'audioinput' && d.deviceId === deviceId);
-        if (hasBtOutput || (selectedDev && btRe.test(selectedDev.label || ''))) {
-          const builtIn = devs.find((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && !btRe.test(d.label || ''))
-            || devs.find((d) => d.kind === 'audioinput' && !btRe.test(d.label || ''));
-          if (builtIn && builtIn.deviceId) {
-            deviceId = builtIn.deviceId;
+        if (route.isSpeakerMode || route.isBluetooth || !deviceId || (selectedDev && badMicRe.test(selectedDev.label || ''))) {
+          if (route.primaryMicId) {
+            deviceId = route.primaryMicId;
           }
         }
       } catch (_) {}
@@ -1694,7 +1769,7 @@
           echoCancellation: false,
           noiseSuppression: false,
           autoGainControl: false,
-          channelCount: { ideal: 2 },
+          channelCount: { ideal: route.isSpeakerMode ? 1 : (this.state.inputMode === 'stereo' ? 2 : 1) },
           sampleRate: { ideal: TARGET_SAMPLE_RATE },
           sampleSize: { ideal: 24 }
         }
@@ -1712,18 +1787,19 @@
       const trackLabel = (track && track.label) || '';
       const isWiredHeadset = /wired|earphone|headset/i.test(trackLabel) && !/bluetooth|a2dp|sco|hands-free|hfp/i.test(trackLabel);
       if (!this.state.micSensitivityManual) {
-        this.state.micSensitivity = isWiredHeadset ? 2.5 : 1.8;
+        this.state.micSensitivity = route.isSpeakerMode ? 2.2 : (isWiredHeadset ? 2.5 : 1.8);
         if (this.dom.micSensitivitySlider) this.dom.micSensitivitySlider.value = String(Math.round(this.state.micSensitivity * 100));
         if (this.dom.micSensitivityVal) this.dom.micSensitivityVal.textContent = `${Math.round(this.state.micSensitivity * 100)}%`;
       }
 
       this.micSource = ctx.createMediaStreamSource(this.micStream);
 
-      // 5-Stage Studio Vocal DSP Chain: HPF(85Hz) -> Noise Gate -> Preamp -> Presence EQ(3.2k) -> Leveler
+      // 5-Stage Studio Vocal DSP Chain: HPF(100Hz speaker / 85Hz headset) -> Noise Gate -> Preamp -> Presence EQ(3.2k) -> Leveler
       const hpf = ctx.createBiquadFilter();
       hpf.type = 'highpass';
-      hpf.frequency.setValueAtTime(85, ctx.currentTime);
+      hpf.frequency.setValueAtTime(route.isSpeakerMode ? 100 : 85, ctx.currentTime);
       hpf.Q.setValueAtTime(0.7, ctx.currentTime);
+      this._micHpfNode = hpf;
 
       const gateAnalyser = ctx.createAnalyser();
       gateAnalyser.fftSize = 512;
@@ -1831,7 +1907,8 @@
 
     syncRecordAccompRouting() {
       if (!this.tanpuraTabla) return;
-      const dest = (this.state.includeAccompInRec && this.recordMixNode) ? this.recordMixNode : null;
+      // In unplugged Speaker Mode, the mic naturally captures room Tanpura/Tabla without digital phase-doubling.
+      const dest = (this.state.includeAccompInRec && this.recordMixNode && !this.isSpeakerMode) ? this.recordMixNode : null;
       this.tanpuraTabla.setRecordDestination(dest);
     }
 
@@ -1842,7 +1919,12 @@
     async attachRawPcmCapture(ctx) {
       this.recordMixNode = ctx.createGain();
       this.recordMixDest = typeof ctx.createMediaStreamDestination === 'function' ? ctx.createMediaStreamDestination() : null;
-      this.inputGainNode.connect(this.recordMixNode);
+      if (!this.irBuffer) {
+        this.updateReverbIR();
+      }
+      this.recordDspChain = buildDspChain(ctx, this.state.dsp, this.irBuffer, { offline: false });
+      this.inputGainNode.connect(this.recordDspChain.input);
+      this.recordDspChain.output.connect(this.recordMixNode);
       if (this.recordMixDest) {
         this.recordMixNode.connect(this.recordMixDest);
       }
@@ -1934,8 +2016,13 @@
         this._inputDspNodes.forEach((n) => { try { n.disconnect(); } catch (_) {} });
         this._inputDspNodes = null;
       }
+      this._micHpfNode = null;
       this.micSensitivityNode = null;
       this.tanpuraTabla?.setRecordDestination(null);
+      if (this.recordDspChain) {
+        try { this.recordDspChain.output.disconnect(); } catch (_) {}
+        this.recordDspChain = null;
+      }
       if (this.recordMixNode) {
         try { this.recordMixNode.disconnect(); } catch (_) {}
         this.recordMixNode = null;
@@ -3305,7 +3392,7 @@
       if (!ctx) return;
       const now = ctx.currentTime;
       const d = this.state.dsp;
-      const chains = [this.liveChain, this.monitorChain].filter(Boolean);
+      const chains = [this.liveChain, this.monitorChain, this.recordDspChain].filter(Boolean);
 
       for (const ch of chains) {
         const n = ch.nodes;
@@ -3360,7 +3447,7 @@
           stereoWidth: rev.width,
           dampingHz: rev.dampingHz
         });
-        [this.liveChain, this.monitorChain].filter(Boolean).forEach((ch) => {
+        [this.liveChain, this.monitorChain, this.recordDspChain].filter(Boolean).forEach((ch) => {
           ch.nodes.convolver.buffer = this.irBuffer;
         });
       }

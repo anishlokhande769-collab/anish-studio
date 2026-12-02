@@ -33,25 +33,7 @@ public class MainActivity extends BridgeActivity {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 audioManager.clearCommunicationDevice();
             }
-            boolean hasExternalOutput = false;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                AudioDeviceInfo[] devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
-                for (AudioDeviceInfo dev : devices) {
-                    int type = dev.getType();
-                    if (type == AudioDeviceInfo.TYPE_WIRED_HEADSET
-                            || type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
-                            || type == AudioDeviceInfo.TYPE_USB_HEADSET
-                            || type == AudioDeviceInfo.TYPE_USB_DEVICE
-                            || type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
-                            || type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-                            || type == AudioDeviceInfo.TYPE_BLE_HEADSET
-                            || type == AudioDeviceInfo.TYPE_BLE_SPEAKER) {
-                        hasExternalOutput = true;
-                        break;
-                    }
-                }
-            }
-            audioManager.setSpeakerphoneOn(!hasExternalOutput);
+            audioManager.setSpeakerphoneOn(false);
         } catch (Exception ignored) {
         }
     }
